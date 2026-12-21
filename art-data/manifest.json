@@ -1,0 +1,36 @@
+{
+  "version": "V9",
+  "artworkCount": 900,
+  "layerCount": 203,
+  "dataBytes": 101023,
+  "engineBytes": 15383,
+  "staticBytes": 85640,
+  "blobSizes": [
+    8215,
+    15383,
+    23443,
+    23479,
+    22793,
+    7710
+  ],
+  "blobSHA256": [
+    "4bd3865258942feb55417b488cf43389ebc33039e99e5d42e8f38a615730df96",
+    "2a09d0e801a10867b5caab0d8dd77202af524e9735eee4b52ecb58cf9864fd67",
+    "5326135a94b8244bfdb7c1f8647ea7d939733c73458d8303c373ad6bebb7b655",
+    "2893b5043eb9b7cb52352dacf3d651708c35a1ec1eadc8e82ebfc4345a35eb11",
+    "b0673ebe685664676d664122002fa2364312e77d4233fa9f1c72254bd5b556d4",
+    "ba9500546b9bbcbc4d284031010d65d0eb55d1f058c2cefe61e9c462fada5c79"
+  ],
+  "traitsSHA256": "542fb1e2e31c0a3b2544b7c1925f3b2d84af1d9ed4dca5bf654bc24059cc64b9",
+  "maxSvgBytes": 19466,
+  "minSvgBytes": 9078,
+  "blobRuntimeKeccak256": [
+    "07e4a99911d649bf79e5fc3caf9d65c87e40dc51bbc44b79b0be90d922f79d3a",
+    "718b5fe5c48b504b1e2ab1bf2a4d57e0357dab00a4a2b9978cd0b425491f82a5",
+    "004b7b00337e75a45b16a994f5108774b6f12b83d6c9c5adeea78cea7a9e4b0f",
+    "b0ffb9ae2bf9db700e0678e4dab17879d65bdab44eefdb73bc2c8c52c14ceaa5",
+    "cdf94a6bf871eb73bf487506ed53620904217e8296c6f85cd23ff66d4b09049d",
+    "27cb875fd0166667b603669abc4e7e4f2236fcbdb8b1c433b2b22cde1f651e84"
+  ],
+  "traitsKeccak256": "9c65e46bf502e6f3283ff41a64619ff07f7258a9fdda511ec0ab02fc75c576ce"
+}

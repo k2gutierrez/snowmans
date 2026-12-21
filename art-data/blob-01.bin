@@ -1,0 +1,112 @@
+const S=64,FRAMES=32,DELAY=100;
+const mod=(x,m)=>((x%m)+m)%m;
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=hash(String(seed));return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const SKY=[['#131e45','#304a78','#6988aa','#9bb9d4'],['#2b1948','#594475','#a376aa','#d2a7c8'],['#411b35','#863747','#c76a68','#f2a78a'],['#103a45','#226471','#54a0a2','#a2d6cf']];
+const BODY=[['#f7fbff','#d9eaf4','#a0bfd6','#59778e'],['#fff9ef','#e6e7e3','#b0c5d2','#698294'],['#f3fbff','#d4e9f2','#98b9d1','#5b7891'],['#dcffff','#8ae9f4','#38a9d6','#21608c'],['#eee1c6','#c9bda5','#a3947e','#666c71'],['#d9f1b5','#9ac58a','#5d956c','#345c58'],['#f3d9ff','#bda1e8','#8276c8','#504d93'],['#fff2a4','#ffd45c','#dfa02e','#956221'],['#ecf2f5','#bcc8d1','#82919c','#546473'],['#ffd4a6','#ff9650','#e34b23','#84251a'],['#f9e5ff','#d3edbb','#725ac9','#27203e']];
+function render(ctx,a,frame){const [b,eye,nose,arm,sk,env,buttons=0]=a,p=SKY[sk],pal=BODY[b],f=mod(frame,FRAMES),phase=f/FRAMES*2*Math.PI,seed=hash(sk+':'+env),rr=rng(seed+'art');ctx.imageSmoothingEnabled=false;const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+function line(x,y,x2,y2,c,w=1){let n=Math.max(Math.abs(x2-x),Math.abs(y2-y));for(let i=0;i<=n;i++)r(x+(x2-x)*i/Math.max(n,1),y+(y2-y)*i/Math.max(n,1),w,w,c)}
+function oval(x,y,rx,ry,c){for(let j=-ry;j<=ry;j++){let w=Math.floor(rx*Math.sqrt(Math.max(0,1-j*j/(ry*ry))));r(x-w,y+j,2*w+1,1,c)}}
+function poly(pts,c){let ys=pts.map(p=>p[1]);for(let y=Math.min(...ys);y<Math.max(...ys);y++){let xs=[];for(let i=0;i<pts.length;i++){let a=pts[i],b=pts[(i+1)%pts.length];if((a[1]<=y&&b[1]>y)||(b[1]<=y&&a[1]>y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))}xs.sort((a,b)=>a-b);for(let i=0;i+1<xs.length;i+=2)r(Math.ceil(xs[i]),y,Math.max(1,Math.floor(xs[i+1])-Math.ceil(xs[i])+1),1,c)}}
+function sparkle(x,y,c){r(x-1,y,3,1,c);r(x,y-1,1,3,c)}
+// Background color layer: four palettes with a shared low-resolution sky.
+r(0,0,S,S,p[0]);r(0,15,S,12,p[1]);r(0,27,S,12,p[2]);r(0,39,S,12,p[3]);
+for(let i=0;i<30;i++){let x=Math.floor(rr()*64),y=Math.floor(rr()*34);r(x,y,1,1,(i+f)%13===0?'#fff4db':p[2]);if((i+f)%27===0)sparkle(x,y,'#f4f9ff')}
+// Each terrestrial world has its own moon phase, position and color.
+if(env===0){oval(10,7,5,5,'#fff1cf');r(8,5,2,2,'#d9c9ac');r(11,9,2,1,'#e0d0b4');}
+else if(env===1){oval(49,10,5,5,'#f8e5c4');oval(51,8,4,4,p[0]);}
+else if(env===2){oval(12,11,6,6,'#e5f5ff');r(6,5,6,13,p[0]);r(13,9,2,2,'#acc7db');}
+else if(env===3){oval(50,10,7,7,'#b44c53');oval(49,9,6,6,'#e68b79');r(47,6,3,2,'#bb5f61');r(52,11,2,2,'#c66b66');r(46,12,2,1,'#c66b66');}
+else if(env===4){oval(12,9,6,6,'#f6dfae');oval(7,8,4,5,p[0]);r(14,6,2,2,'#d4b88e');}
+else if(env===5){oval(54,6,4,4,'#d7f9ef');oval(52,5,4,4,p[0]);}
+let ground='#9fbdd2',snow='#d9ecf5',shadow='#708ca8';
+// Environment layer: all scenes are independently programmable functions of frame and sky palette.
+if(env===0){ // Mountains: stepped silhouettes, summit snow, moving wisps
+ poly([[0,44],[0,30],[13,14],[26,33],[41,10],[64,34],[64,49]],'#415879');poly([[6,23],[13,14],[21,25],[15,23],[13,26],[11,22]],'#d4e7f6');poly([[30,25],[41,10],[53,26],[44,22],[41,25],[38,21]],'#e9f4fa');poly([[0,47],[11,35],[27,48],[48,32],[64,45],[64,54],[0,54]],'#779ab5');for(let i=0;i<3;i++){let x=mod(i*22+Math.floor(f/2),72)-8;r(x,18+i*5,8,1,p[2]);r(x+2,17+i*5,5,1,p[2]);}
+}else if(env===1){ // Forest: snow-covered pines, gently drifting wind
+ for(let i=0;i<9;i++){let x=i*8-2,y=20+mod(i*11,12),c=i%2?'#31545e':'#25454f';r(x+3,43,2,9,'#4a5860');for(let j=0;j<3;j++){poly([[x+4,y+j*6],[x-1-j,y+9+j*6],[x+9+j,y+9+j*6]],c);r(x+1-j,y+8+j*6,6+j,1,'#b0cdd6')}}for(let i=0;i<7;i++){let x=mod(i*13+f*2,64),y=27+mod(i*11,18);r(x,y,3,1,'#e1edf2')}
+}else if(env===2){ // Lake: looping reflections and ice cracks
+ r(0,39,64,25,'#54859f');for(let i=0;i<17;i++){let x=mod(i*13+f*2,64),y=39+mod(i*7,21);r(x,y,3+mod(i,5),1,i%3?'#82b6cf':'#d3edf4')}poly([[0,48],[10,43],[21,47],[37,44],[49,49],[64,45],[64,64],[0,64]],'#a3c7d9');line(0,53,13,50,'#658da8');line(13,50,18,53,'#658da8');line(50,53,62,50,'#658da8');ground='#a3c7d9';snow='#d7eaf1';
+}else if(env===3){ // Cemetery: tombstones, bats, low drifting fog
+ ground='#68798b';snow='#a9bac5';shadow='#435368';poly([[0,42],[14,35],[30,41],[44,34],[64,40],[64,60],[0,60]],'#48586d');
+ // Distant iron fence and taller readable headstones at both sides of the character.
+ for(let x=0;x<64;x+=5){r(x,31,1,9,'#283648');r(x-1,31,3,1,'#283648')}r(0,35,64,1,'#283648');r(0,39,64,1,'#283648');
+ function grave(x,y,w,h,kind){let dark='#263344',mid='#6e8093',lit='#a4b4c2';r(x-1,y+h-1,w+2,3,dark);r(x,y+2,w,h-2,dark);r(x+1,y,w-2,3,dark);r(x+1,y+2,w-2,h-3,mid);r(x+2,y+1,w-4,2,mid);r(x+2,y+2,1,h-4,lit);r(x+2,y+h-2,w-3,1,'#49586b');if(kind==='cross'){let m=x+Math.floor(w/2);r(m,y+3,1,5,dark);r(m-2,y+4,5,1,dark)}else if(w>=11){let z=x+1,k=y+4;for(let [dx,dy] of [[0,0],[1,0],[0,1],[1,1],[0,2],[2,2],[4,0],[4,1],[4,2],[6,0],[7,0],[6,1],[7,1],[6,2]])r(z+dx, k+dy,1,1,dark)}else{r(x+2,y+5,w-4,1,dark);r(x+2,y+7,w-4,1,dark)}}
+ grave(2,35,11,14,'rip');grave(14,39,8,11,'cross');grave(45,32,9,16,'cross');grave(54,39,10,13,'lines');
+ r(2,49,12,2,'#354456');r(51,51,13,2,'#354456');
+ for(let i=0;i<3;i++){let x=mod(i*23+2*f,64),y=12+mod(i*7,12),w=f%4<2?2:0;r(x,y,2,1,'#17192a');r(x-2,y-w,2,1,'#17192a');r(x+2,y-w,2,1,'#17192a')}
+ for(let i=0;i<5;i++)r(mod(i*16+2*f,64),46+i%3,10,1,'#8292a4');
+}else if(env===4){ // City: stepped skyline and window lights
+ for(let i=0;i<9;i++){let x=i*8,h=12+mod(i*13,23);r(x,50-h,7,h,'#27374c');r(x+1,49-h,5,1,'#526075');for(let y=53-h;y<48;y+=4){for(let j=0;j<2;j++)if(mod(i*5+y+j+Math.floor(f/8),5)!==0)r(x+1+j*3,y,2,2,mod(i+y+j,4)?'#e6be77':'#a6c3d9')}}
+}else if(env===5){ // Aurora: continuous sinusoidal pixel ribbons
+ for(let x=0;x<64;x++){let y=13+Math.round(5*Math.sin(x/10+phase));r(x,y,1,7,'#367e86');r(x,y+1,1,4,'#54b6a2');r(x,y+2,1,2,'#9be6bd');let y2=23+Math.round(4*Math.sin(x/12-phase));r(x,y2,1,3,'#659db2')};poly([[0,47],[12,32],[26,45],[46,28],[64,44],[64,51],[0,51]],'#426b85');
+}else if(env===6){ // Space: ringed planet, stars, orbiting comet
+ ground='#66658f';snow='#a6a0c2';shadow='#454661';r(0,0,64,51,p[0]);for(let i=0;i<55;i++){let x=mod(i*19+seed,64),y=mod(i*13+seed,48);r(x,y,1,1,mod(i+f,8)===0?'#fff5ca':p[2])}oval(48,15,10,10,'#8469ad');oval(46,13,8,8,'#b2a0d0');r(43,8,8,2,'#cab4db');line(33,20,61,10,'#e8c49e');line(34,21,60,11,'#a68bb6');let x=mod(f*2,64);line(x,4,x-5,7,'#bde9ff');r(x,4,2,1,'#ffffff');poly([[0,48],[13,40],[27,49],[44,42],[64,48],[64,64],[0,64]],'#575576');
+}else if(env===7){ // Volcano: lava flows, pulsing crater, rising embers
+ ground='#655062';snow='#a96a67';shadow='#4a394a';
+ // Twin peaks, offset in height, with independent lava streams and embers.
+ poly([[0,50],[0,41],[10,20],[18,20],[25,36],[34,50]],'#443646');poly([[29,50],[39,32],[46,13],[54,14],[64,36],[64,50]],'#4d3948');
+ poly([[0,43],[10,20],[12,21],[6,42]],'#594450');poly([[36,44],[46,13],[48,15],[42,37]],'#614552');
+ for(let [cx,cy,dir] of [[14,20,-1],[50,14,1]]){r(cx-4,cy,9,2,'#dc5d42');r(cx-2,cy,5,1,(f+(dir+1)*2)%8<4?'#ffdd82':'#ff9c55');line(cx,cy+2,cx+dir*3,cy+12,'#e9513b',3);line(cx+dir*3,cy+12,cx+dir*9,cy+25,'#f07845',3);for(let i=0;i<7;i++){let q=mod(f+i*4+(dir===1?9:0),32),x=cx+Math.round(Math.sin(i*2+phase)*4),y=cy-Math.floor(q/2);r(x,y,1,1,i%3?'#fa9762':'#ffdf85')}for(let i=0;i<5;i++){let q=mod(f+i*6,32);r(cx+dir*Math.floor(q/4),cy+3+Math.floor(q/1.5),1,2,'#ffce67')}}
+}
+// Foreground / surface is part of the environment, not part of the body.
+r(0,53,64,11,ground);for(let i=0;i<21;i++){let x=mod(i*19+seed,64),y=54+mod(i*7,10);r(x,y,2+mod(i,4),1,i%3?snow:shadow)}
+if(env!==6&&env!==7){for(let i=0;i<27;i++){let x=mod(i*17+seed+Math.floor(f/2)*4,64),y=mod(i*13+seed+f*(i%3===0?2:4),64);r(x,y,1,1,i%4===0?'#fbffff':p[3])}}
+// Arms are drawn behind the snowman, face traits are drawn above it. All share body anchors.
+const bob=0,headY=b===2?22:25,bodyY=43,rx=b===1?16:b===2?11:13,ry=b===2?14:12,hr=b===1?10:9,outline='#2e4054';oval(32,56,17,3,shadow);
+const ac=['#986742','#a67549','#e9dfc8','#7cdbf3','#ea623b'][arm], wave=Math.round(Math.sin(phase)*2),eyArm=arm===1?23:arm===3?33:40;
+for(let side of [-1,1]){let x=32+side*(rx-2),ex=32+side*24,y=eyArm+side*wave;line(x,bodyY-5,ex,y,outline,3);line(x,bodyY-5,ex,y,ac,2);line(ex-side*3,y,ex,y-5,ac,1);line(ex-side*2,y+1,ex+side*2,y+3,ac,1);if(arm===2){r(ex-1,y-2,4,3,ac);r(ex-1,y+2,3,2,ac)}if(arm===3){poly([[ex-2,y+1],[ex,y-8],[ex+3,y-1],[ex+1,y+3]],'#c8f5ff');r(ex,y-4,1,4,'#f4ffff')}if(arm===4){for(let j=0;j<5;j++){let dx=Math.round(Math.sin(phase+j)*2);r(ex-1+dx,y-j,3,2,j%2?'#ffcf64':'#f8793c')}r(ex,y-2,1,3,'#fff2a4')}}
+function ball(x,y,rx,ry){oval(x,y,rx+1,ry+1,outline);oval(x,y,rx,ry,pal[3]);oval(x-1,y-1,rx-1,ry-1,pal[2]);oval(x-2,y-2,rx-2,ry-2,pal[1]);oval(x-3,y-3,rx-3,Math.max(2,ry-4),pal[0]);r(x-rx+3,y-ry+3,3,1,pal[0]);r(x-rx+2,y-ry+4,1,2,pal[0])}
+// Trippy: two traditional snowballs filled with flowing psychedelic contour bands.
+function trippyBall(x,y,rx,ry,offset){
+ oval(x,y,rx+1,ry+1,outline);
+ const rainbow=['#19152c','#38216b','#4735ce','#7962ff','#c169ec','#fa91da','#ffbc9c','#ffdd6a','#fff29a','#c6f66b','#70eb95','#40d7c5','#229ebc','#2954b1','#242044','#171526'];
+ const shade=['#141223','#2a1850','#34269c','#5947bb','#924db0','#b66ba1','#bd866b','#c4a450','#b8ad6e','#8fb14d','#4ea767','#309889','#1c7188','#213f83','#1d1936','#121020'];
+ for(let dy=-ry;dy<=ry;dy++){let w=Math.floor(rx*Math.sqrt(Math.max(0,1-dy*dy/(ry*ry))));for(let dx=-w;dx<=w;dx++){
+ let nx=dx/rx,ny=dy/ry;
+ let warp= Math.sin(nx*2.8+ny*2.2+offset+0.45*Math.sin(phase))*1.1 + .55*Math.sin(ny*4.2-nx*2.0+offset+0.4*Math.cos(phase));
+ let v=nx*1.9+ny*1.3+warp+phase/(2*Math.PI)*2;
+ let k=mod(Math.floor(v*8),16);let lit=(nx*.45+ny*.55<.55);r(x+dx,y+dy,1,1,(lit?rainbow:shade)[k]);
+ }}
+}
+if(b===10){trippyBall(32,bodyY,rx,ry,1.1);trippyBall(32,headY,hr,9,0.3);}else{ball(32,bodyY,rx,ry);ball(32,headY,hr,9);}
+if(b===8){ // Robot: still a classic snowman silhouette, but with metallic seams, rivets, and a blinking antenna.
+ for(let y of [headY-5,headY+4])line(24,y,40,y,pal[3]);
+ for(let y of [bodyY-6,bodyY+2,bodyY+9])line(21,y,43,y,pal[3]);
+ for(let x of [24,39]){r(x,headY-2,2,2,outline);r(x,bodyY-4,2,2,outline);r(x+3,bodyY+4,2,2,outline)}
+ r(21,headY-1,2,6,pal[3]);r(41,headY-1,2,6,pal[3]);
+ r(31,9,2,6,pal[3]);r(30,8,4,2,f%8<4?'#8ff7ef':'#3ba4b6');
+ r(26,bodyY-1,12,3,pal[0]);r(29,bodyY,2,1,'#f2f7fa');r(34,bodyY,2,1,'#f2f7fa');
+ }
+ else if(b===9){ // Fire: ember cracks and inner heat while preserving the snowman shape.
+ for(let y of [headY-1,headY+3,bodyY-3,bodyY+4,bodyY+8]){let sx=24+mod(y*3,6);line(sx,y,sx+8,y+1,'#7a1e19');line(sx+2,y,sx+6,y,'#ff7d3a');}
+ for(let i=0;i<5;i++){let fx=24+i*4+mod(f+i,2),fy=bodyY-13-mod(f+i*2,6);r(fx,fy,2,2,i%2?'#ffd36a':'#ff7b3a');}
+ }
+if(b===4||b===5||b===6){for(let i=0;i<7;i++){let x=25+mod(i*7,14),y=38+mod(i*5,13);r(x,y,2,1,b===4?'#9e8c71':b===5?'#487c59':i%2?'#65e4f0':'#f08dc2')}}
+if(b===3){line(26,38,30,40,'#d7faff');line(30,40,28,45,'#d7faff');r(34,49,3,1,'#67c4e6')}
+// Buttons are an independent metadata trait. Two centered badges fit every body.
+for(let y of [39,47]){
+ if(buttons===0){r(31,y,3,3,outline);r(31,y,1,1,pal[2]);}
+ else if(buttons===1){r(30,y,5,4,'#724536');r(31,y-1,3,1,'#d59965');r(31,y,3,3,'#ba7749');r(31,y,1,1,'#f4bf89');r(32,y+1,1,1,'#744432');}
+ else if(buttons===2){poly([[32,y-2],[35,y+1],[32,y+4],[29,y+1]],'#237caa');poly([[32,y-1],[34,y+1],[32,y+3],[30,y+1]],'#8fe5f9');r(32,y,1,2,'#f0ffff');}
+ else if(buttons===3){oval(32,y+1,2,2,'#9e354a');r(31,y,3,3,'#fff0df');r(31,y,1,1,'#ec4a60');r(32,y+1,1,1,'#ec4a60');r(33,y+2,1,1,'#ec4a60');}
+ else if(buttons===4){poly([[30,y-1],[34,y-1],[35,y+1],[32,y+4],[29,y+1]],'#77233f');r(31,y,3,3,'#dd345f');r(31,y,2,1,'#ff91a9');r(33,y+2,1,1,'#961e44');}
+ else{oval(32,y+1,3,3,'#9e651b');oval(32,y+1,2,2,'#ffcf56');r(31,y,2,1,'#fff5b0');r(32,y+1,1,2,'#d18c22');if(f%8===0)sparkle(34,y-1,'#fff7cf');}
+}
+// Eyes: independently selected, with deterministic blinking and glow.
+let ey=headY-3,blink=f===14||f===15;const dark='#233246';const dot=(x,y,c=dark)=>r(x,y,2,3,c);
+if(blink&&eye<5){r(26,ey+2,4,1,dark);r(35,ey+2,4,1,dark)}else if(eye===0){dot(27,ey);dot(35,ey)}else if(eye===1){for(let x of [26,34]){r(x+1,ey,2,1,dark);r(x,ey+1,1,2,dark);r(x+3,ey+1,1,2,dark)}}else if(eye===2){r(26,ey+1,4,1,dark);r(34,ey+1,4,1,dark)}else if(eye===3){dot(27,ey+1);dot(35,ey+1);line(25,ey-1,29,ey,dark);line(39,ey-1,35,ey,dark)}else if(eye===4){r(26,ey+1,4,1,dark);dot(35,ey)}else if(eye===5){r(24,ey-1,7,5,'#151c2c');r(34,ey-1,7,5,'#151c2c');r(31,ey,3,1,'#151c2c');r(25,ey,3,1,'#92bfd3');r(35,ey,3,1,'#92bfd3')}else if(eye===6){dot(27,ey,'#f53b5e');dot(35,ey,'#f53b5e');r(27,ey,1,1,'#fff0b0');r(35,ey,1,1,'#fff0b0')}else if(eye===7){oval(32,ey+1,4,3,'#faffff');r(31,ey-1,3,5,'#437fa8');r(32,ey,1,3,dark)}else if(eye===8){r(26,ey,4,2,'#f34362');r(34,ey,4,2,'#f34362');if(f%8<6){r(4,ey,24,1,'#f84c63');r(36,ey,24,1,'#f84c63')}r(27,ey,2,1,'#fff4a7');r(35,ey,2,1,'#fff4a7')}else if(eye===9){for(let x of [28,36])sparkle(x,ey+1,f%8<4?'#fff17c':'#ffbd49')}
+else if(eye===10){ // Classic white cardboard red/cyan 3D glasses.
+ r(23,ey-1,18,5,'#eaf2ed');r(22,ey,2,2,'#eaf2ed');r(41,ey,2,2,'#eaf2ed');r(25,ey,6,3,'#e63d53');r(34,ey,6,3,'#21c8ec');r(25,ey,2,1,'#ff9aa5');r(34,ey,2,1,'#a0faff');}
+else if(eye===11){ // Animated hypnotic concentric spirals, rotating four-step pixel highlight.
+ for(let x of [28,36]){oval(x,ey+1,3,3,'#342151');oval(x,ey+1,2,2,'#c47af2');r(x-1,ey,3,3,'#432561');let pts=[[0,-1],[1,0],[0,1],[-1,0]],q=pts[Math.floor(f/2)%4];r(x+q[0],ey+1+q[1],1,1,'#fff5bb');r(x,ey+1,1,1,'#ef9cff');}}
+else if(eye===12){ // Zombie: toxic green luminous eyes with a four-phase pulsing halo.
+ const glow=['#477c38','#64ba39','#8ef044','#64ba39'][Math.floor(f/4)%4];
+ for(let x of [27,35]){r(x-2,ey-1,6,5,glow);r(x-1,ey-1,4,1,'#203b32');r(x-1,ey+4,4,1,'#203b32');r(x-2,ey,1,3,'#385637');r(x+3,ey,1,3,'#385637');r(x-1,ey,4,3,'#93ff49');r(x,ey,2,2,'#e4ffad');r(x,ey+2,2,1,'#50e32b');if(f%8<4)r(x,ey-2,1,1,'#a8ff62');}}
+// Nose: six separate sprites; mouth remains a shared facial anchor.
+let ny=headY+1;if(nose===0||nose===1||nose===5){let c=nose===5?'#cb8d20':'#d96b2d',l=nose===5?'#ffe17e':'#ffab4e';r(31,ny,5,3,c);r(31,ny,7,1,l);r(36,ny+1,nose===1?6:2,1,c);if(nose===1)r(40,ny,2,1,l);if(nose===5&&f%8<4)sparkle(38,ny-1,'#fff4aa')}else if(nose===2){r(31,ny,3,3,'#38475a');r(31,ny,1,1,'#758393')}else if(nose===3){r(31,ny,7,2,'#a0e9ff');r(31,ny,8,1,'#e6fcff');r(36,ny+2,2,1,'#7bd2ef');if(f%8<3)r(37,ny+3+f%3,1,1,'#c9f4ff')}else{r(31,ny,6,2,'#fff3e9');r(36,ny-3,2,5,'#fff3e9');r(33,ny,1,2,'#e85b67');r(36,ny-2,2,1,'#e85b67')}
+r(27,headY+5,1,1,pal[3]);r(29,headY+6,5,1,outline);r(35,headY+5,1,1,pal[3]);
+if(b===7){let x=23+mod(f,19),y=headY-6+mod(f*3,15);sparkle(x,y,'#fff8c5')}if(b===6&&f%8<2){r(22,headY+1,6,1,'#67f4ef');r(37,bodyY-2,7,1,'#fb82c7')}if(b===9&&f%8<4){r(24,headY-8,2,2,'#ffd97a');r(39,bodyY-10,2,2,'#ffb44a')}
+// A few foreground flakes pass in front of the body, preserving the face's readability.
+if(env!==6&&env!==7)for(let i=0;i<7;i++){let x=mod(i*23+seed+f*2,64),y=mod(i*19+f*4,64);if(y<headY-9||y>headY+8)r(x,y,1,1,'#f5fcff')}
+}

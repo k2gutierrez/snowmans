@@ -1,0 +1,34 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+remappings = [
+    "@limitbreak/creator-token-standards/=lib/creator-token-standards/",
+    "@openzeppelin/=lib/creator-token-standards/lib/openzeppelin-contracts/",
+    "@limitbreak/permit-c/=lib/creator-token-standards/lib/PermitC/src/",
+    "@opensea/tstorish/=lib/creator-token-standards/lib/tstorish/src/",
+    "erc721a/=lib/creator-token-standards/lib/ERC721A/",
+    "murky/=lib/creator-token-standards/lib/murky/src/",
+    "forge-std/=lib/forge-std/src/"
+]
+
+evm_version = "cancun"
+via_ir = true
+optimizer = true
+optimizer_runs = 777
+
+fs_permissions = [
+    { access = "read", path = "./art-data" }
+]
+
+[lint]
+lint_on_build = false
+
+[fuzz]
+runs = 1000
+
+[invariant]
+runs = 256
+depth = 100
+
+# See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options

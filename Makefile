@@ -1,0 +1,192 @@
+# Snowman collection - Foundry operations
+#
+# Everything runs through Foundry. The signing account is the one registered in
+# ~/.foundry/keystores (default: k2-new). Override with ACCOUNT=... or RPC=...
+#
+# Usage: make help
+
+SHELL := /bin/bash
+
+-include .env
+
+ACCOUNT   ?= k2-new
+RPC       ?= https://rpc.curtis.apechain.com
+NFT       ?= $(NFT_ADDRESS)
+AMOUNT    ?= 1
+TOKEN     ?= 1
+WL        ?=
+CURTIS_RPC_URL ?= https://rpc.curtis.apechain.com
+
+# ERC721C validator policy (see README)
+VALIDATOR      ?= $(TRANSFER_VALIDATOR)
+RULESET_ID     ?= 1
+CUSTOM_RULESET ?= 0x0000000000000000000000000000000000000000
+GLOBAL_OPTIONS ?= 0
+RULESET_OPTIONS ?= 0
+LIST_NAME      ?= snowman-list
+LIST_ID        ?= 0
+LIST_TYPE      ?= 0
+ADDRS          ?=
+
+SEED_DOMAIN := SANTADAM_SEED_COMMITMENT_V1
+CHAIN_ID    = $(shell cast chain-id --rpc-url $(RPC) 2>/dev/null)
+COMMITMENT  = $(shell cast keccak $$(cast abi-encode "f(string,uint256,address,string,bytes32)" "$(SEED_DOMAIN)" $(CHAIN_ID) $(NFT) "$(SECRET)" "$(NONCE)"))
+
+FORGE_ARGS = --rpc-url $(RPC) --account $(ACCOUNT)
+
+.PHONY: help build test test-fork fmt clean snapshot \
+	deploy-art deploy seed-commitment commit-seed verify-seed \
+	phase phase1 phase2 finished max-per-wallet whitelist1 whitelist2 \
+	mint treasury-mint schedule-reveal generate-seed assign-artwork \
+	tba-enable create-account account status \
+	set-ruleset ruleset-status create-list list-id add-to-list apply-list
+
+help: ## Show this help
+	@grep -h -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+		| sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+
+# ---------------------------------------------------------------
+# Build / test
+# ---------------------------------------------------------------
+
+build: ## Compile and show contract sizes
+	forge build --sizes
+
+test: ## Run unit tests
+	forge test -vv
+
+test-fork: ## Run the Curtis fork tests
+	CURTIS_RPC_URL=$(CURTIS_RPC_URL) forge test --match-contract SnowmansForkTest -vvv
+
+fmt: ## Format Solidity
+	forge fmt
+
+snapshot: ## Write a gas snapshot
+	forge snapshot
+
+clean: ## Remove build artifacts
+	forge clean
+
+# ---------------------------------------------------------------
+# Deployment
+# ---------------------------------------------------------------
+
+deploy-art: ## Deploy traits, blobs, art and renderer
+	forge script script/DeploySantAdamArt.s.sol $(FORGE_ARGS) --broadcast -vv
+
+deploy: ## Deploy Snowmans (RENDERER must be set in .env)
+	forge script script/DeploySantAdam.s.sol $(FORGE_ARGS) --broadcast -vv
+
+# ---------------------------------------------------------------
+# Seed commitment
+# ---------------------------------------------------------------
+
+seed-commitment: ## Print the seed commitment for this chain and NFT
+	@test -n "$(NFT)" -a "$(NFT)" != "0x.." || (echo "Set NFT_ADDRESS in .env"; exit 1)
+	@test -n "$(CHAIN_ID)" || (echo "Could not read the chain id from RPC"; exit 1)
+	@test -n "$(SECRET)" || (echo "SECRET is not set"; exit 1)
+	@test -n "$(NONCE)" || (echo "NONCE is not set"; exit 1)
+	@echo "$(COMMITMENT)"
+
+commit-seed: seed-commitment ## Commit the seed hash (before opening phase 1)
+	cast send $(NFT) "commitSeed(bytes32)" $(COMMITMENT) $(FORGE_ARGS)
+
+verify-seed: ## Verify SECRET/NONCE against the on-chain commitment
+	cast call $(NFT) "verifySeedSecret(string,bytes32)(bool)" "$(SECRET)" $(NONCE) --rpc-url $(RPC)
+
+# ---------------------------------------------------------------
+# Mint phases
+# ---------------------------------------------------------------
+
+phase: ## Advance the mint phase (CLOSED -> PHASE1 -> PHASE2 -> FINISHED)
+	cast send $(NFT) "changeMintPhase()" $(FORGE_ARGS)
+
+phase1 phase2 finished: phase ## Aliases for the phase transitions
+
+max-per-wallet: ## Set max per wallet (AMOUNT=1)
+	cast send $(NFT) "setMaxPerWallet(uint8)" $(AMOUNT) $(FORGE_ARGS)
+
+whitelist1: ## Add phase-1 addresses (WL=0xAddr1,0xAddr2)
+	@test -n "$(WL)" || (echo "WL is empty"; exit 1)
+	cast send $(NFT) "setWhiteListedAddressesPhase1(address[],bool)" "[$(WL)]" true $(FORGE_ARGS)
+
+whitelist2: ## Add phase-2 addresses (WL=0xAddr1,0xAddr2)
+	@test -n "$(WL)" || (echo "WL is empty"; exit 1)
+	cast send $(NFT) "setWhiteListedAddressesPhase2(address[],bool)" "[$(WL)]" true $(FORGE_ARGS)
+
+mint: ## Mint from the current phase (AMOUNT=1)
+	cast send $(NFT) "mintSnowMan(uint256)" $(AMOUNT) $(FORGE_ARGS)
+
+treasury-mint: ## Mint remaining supply to the treasury (AMOUNT=1)
+	cast send $(NFT) "mintRemainingToTreasury(uint256)" $(AMOUNT) $(FORGE_ARGS)
+
+# ---------------------------------------------------------------
+# Reveal
+# ---------------------------------------------------------------
+
+schedule-reveal: ## Schedule the reveal (+20 blocks)
+	cast send $(NFT) "scheduleReveal()" $(FORGE_ARGS)
+
+generate-seed: ## Generate the seed after the target block
+	cast send $(NFT) "generateSeed()" $(FORGE_ARGS)
+
+assign-artwork: ## Assign the shuffled artwork (after generate-seed)
+	cast send $(NFT) "assignArtwork()" $(FORGE_ARGS)
+
+# ---------------------------------------------------------------
+# ERC-6551 (only if the collection was deployed with TBA_ENABLED=true)
+# ---------------------------------------------------------------
+
+tba-enable: ## Enable account creation for mints (before first mint)
+	cast send $(NFT) "setCreateAccountStatus(bool)" true $(FORGE_ARGS)
+
+create-account: ## Create the token-bound account for TOKEN
+	cast send $(NFT) "startNftAccount(uint256)" $(TOKEN) $(FORGE_ARGS)
+
+account: ## Print the token-bound account address for TOKEN
+	cast call $(NFT) "accountOf(uint256)(address)" $(TOKEN) --rpc-url $(RPC)
+
+# ---------------------------------------------------------------
+# ERC721C validator policy
+# ---------------------------------------------------------------
+
+set-ruleset: ## Set the validator ruleset (RULESET_ID=1 vanilla, 3 blacklist, 0/4 whitelist)
+	@test -n "$(NFT)" -a "$(NFT)" != "0x.." || (echo "Set NFT_ADDRESS in .env"; exit 1)
+	@test -n "$(VALIDATOR)" -a "$(VALIDATOR)" != "0x.." || (echo "Set TRANSFER_VALIDATOR in .env"; exit 1)
+	cast send $(VALIDATOR) "setRulesetOfCollection(address,uint8,address,uint8,uint16)" $(NFT) $(RULESET_ID) $(CUSTOM_RULESET) $(GLOBAL_OPTIONS) $(RULESET_OPTIONS) $(FORGE_ARGS)
+
+ruleset-status: ## Read the validator policy for this collection
+	cast call $(VALIDATOR) "getCollectionSecurityPolicy(address)((uint8,uint48,address,uint8,uint16,uint16))" $(NFT) --rpc-url $(RPC)
+
+create-list: ## Create a validator list (LIST_NAME=...)
+	cast send $(VALIDATOR) "createList(string)" "$(LIST_NAME)" $(FORGE_ARGS)
+
+list-id: ## Print the last created list id
+	cast call $(VALIDATOR) "lastListId()(uint48)" --rpc-url $(RPC)
+
+add-to-list: ## Add operators to a list (LIST_ID=... LIST_TYPE=0 blacklist/1 whitelist ADDRS=0x..,0x..)
+	@test -n "$(LIST_ID)" -a "$(LIST_ID)" != "0" || (echo "Set LIST_ID"; exit 1)
+	@test -n "$(ADDRS)" || (echo "ADDRS is empty"; exit 1)
+	cast send $(VALIDATOR) "addAccountsToList(uint48,uint8,address[])" $(LIST_ID) $(LIST_TYPE) "[$(ADDRS)]" $(FORGE_ARGS)
+
+apply-list: ## Apply a list to the collection (LIST_ID=...)
+	@test -n "$(LIST_ID)" -a "$(LIST_ID)" != "0" || (echo "Set LIST_ID"; exit 1)
+	cast send $(VALIDATOR) "applyListToCollection(address,uint48)" $(NFT) $(LIST_ID) $(FORGE_ARGS)
+
+# ---------------------------------------------------------------
+# Status
+# ---------------------------------------------------------------
+
+status: ## Read the on-chain collection status
+	@echo "rpc:            $(RPC)"
+	@echo "chainId:        $$(cast chain-id --rpc-url $(RPC))"
+	@echo "phase:          $$(cast call $(NFT) 's_mintPhase()(uint8)' --rpc-url $(RPC))  (0=CLOSED 1=PHASE1 2=PHASE2 3=FINISHED)"
+	@echo "totalMinted:    $$(cast call $(NFT) 's_totalMinted()(uint256)' --rpc-url $(RPC))"
+	@echo "maxSupply:      $$(cast call $(NFT) 'i_maxSupply()(uint256)' --rpc-url $(RPC))"
+	@echo "remaining:      $$(cast call $(NFT) 'remainingSupply()(uint256)' --rpc-url $(RPC))"
+	@echo "seedGenerated:  $$(cast call $(NFT) 's_seedGenerated()(bool)' --rpc-url $(RPC))"
+	@echo "revealed:       $$(cast call $(NFT) 'isRevealed()(bool)' --rpc-url $(RPC))"
+	@echo "targetBlock:    $$(cast call $(NFT) 's_targetBlock()(uint256)' --rpc-url $(RPC))"
+	@echo "historyWindow:  $$(cast call $(NFT) 'historyWindow()(uint256)' --rpc-url $(RPC))"
+	@echo "tbaEnabled:     $$(cast call $(NFT) 'i_tbaEnabled()(bool)' --rpc-url $(RPC))"
+	@echo "createAccount:  $$(cast call $(NFT) 's_createAccount()(bool)' --rpc-url $(RPC))"
