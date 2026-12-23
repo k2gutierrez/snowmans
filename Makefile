@@ -39,7 +39,8 @@ FORGE_ARGS = --rpc-url $(RPC) --account $(ACCOUNT)
 	phase phase1 phase2 finished max-per-wallet whitelist1 whitelist2 \
 	mint treasury-mint schedule-reveal generate-seed assign-artwork \
 	tba-enable create-account account status \
-	set-ruleset ruleset-status create-list list-id add-to-list apply-list
+	set-ruleset ruleset-status create-list list-id add-to-list apply-list \
+	xmas26-test-deploy xmas26-test-configure xmas26-test-status
 
 help: ## Show this help
 	@grep -h -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -76,6 +77,30 @@ deploy-art: ## Deploy traits, blobs, art and renderer
 
 deploy: ## Deploy Snowmans (RENDERER must be set in .env)
 	forge script script/DeploySantAdam.s.sol $(FORGE_ARGS) --broadcast -vv
+
+# ---------------------------------------------------------------
+# XMAS 26 Curtis test collection (small test supply; see docs guide)
+# Reads TEST_MAX_SUPPLY, TEST_THANK_WALLETS, TEST_THANK_ALLOWANCE,
+# TEST_COMMUNITY_HOLDER, TEST_COMMUNITY_CAP, XMAS26_TEST_ADDRESS,
+# TEST_COMMUNITY_CONTRACT from .env.
+# ---------------------------------------------------------------
+
+XMAS26_TEST_ADDRESS ?= $(XMAS26_TEST_ADDR)
+
+xmas26-test-deploy: ## Deploy the XMAS 26 Curtis test collection (20 tokens by default)
+	forge script script/DeployXmas26Test.s.sol $(FORGE_ARGS) --broadcast -vv
+
+xmas26-test-configure: ## Apply .env whitelist + community collection to the test contract
+	@test -n "$(XMAS26_TEST_ADDRESS)" || (echo "Set XMAS26_TEST_ADDRESS in .env"; exit 1)
+	forge script script/ConfigureXmas26Test.s.sol $(FORGE_ARGS) --broadcast -vv
+
+xmas26-test-status: ## Print the XMAS 26 test collection state
+	@test -n "$(XMAS26_TEST_ADDRESS)" || (echo "Set XMAS26_TEST_ADDRESS in .env"; exit 1)
+	@echo "address:        $(XMAS26_TEST_ADDRESS)"
+	@cast call $(XMAS26_TEST_ADDRESS) "maxSupply()(uint256)" --rpc-url $(RPC)
+	@cast call $(XMAS26_TEST_ADDRESS) "totalMinted()(uint256)" --rpc-url $(RPC)
+	@cast call $(XMAS26_TEST_ADDRESS) "thankAllowanceRemaining()(uint256)" --rpc-url $(RPC)
+	@cast call $(XMAS26_TEST_ADDRESS) "owner()(address)" --rpc-url $(RPC)
 
 # ---------------------------------------------------------------
 # Seed commitment
