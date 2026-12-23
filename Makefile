@@ -21,6 +21,7 @@ CURTIS_RPC_URL ?= https://rpc.curtis.apechain.com
 VALIDATOR      ?= $(TRANSFER_VALIDATOR)
 RULESET_ID     ?= 1
 CUSTOM_RULESET ?= 0x0000000000000000000000000000000000000000
+GAS_PRICE     ?= 100000000000
 GLOBAL_OPTIONS ?= 0
 RULESET_OPTIONS ?= 0
 LIST_NAME      ?= snowman-list
@@ -89,8 +90,8 @@ deploy: ## Deploy Snowmans (RENDERER must be set in .env)
 curtis-test-deploy: ## Deploy main Snowmans + test renderer to Curtis; commits seed and opens PHASE1
 	forge script script/DeployCurtisSnowmansTest.s.sol $(FORGE_ARGS) --broadcast -vv
 
-curtis-prodart-deploy: ## Deploy a NEW Curtis 20 collection with real production Snowie art/traits + PHASE1 + owner transfer
-	forge script script/DeployCurtisProductionArt20.s.sol $(FORGE_ARGS) --broadcast -vv
+curtis-prodart-deploy: ## Deploy the Blue 20 collection with real production art (legacy gas price caps the upfront balance)
+	forge script script/DeployCurtisProductionArt20.s.sol $(FORGE_ARGS) --legacy --gas-price $(GAS_PRICE) --broadcast -vv
 
 curtis-test-whitelist: ## Apply TEST_THANK_WALLETS (2 reserved mints each) to the main contract
 	@test -n "$(TEST_THANK_WALLETS)" || (echo "Set TEST_THANK_WALLETS in .env"; exit 1)
