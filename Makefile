@@ -40,7 +40,8 @@ FORGE_ARGS = --rpc-url $(RPC) --account $(ACCOUNT)
 	mint treasury-mint schedule-reveal generate-seed assign-artwork \
 	tba-enable create-account account status \
 	set-ruleset ruleset-status create-list list-id add-to-list apply-list \
-	xmas26-test-deploy xmas26-test-configure xmas26-test-status
+	xmas26-test-deploy xmas26-test-configure xmas26-test-status \
+	curtis-test-deploy curtis-test-whitelist curtis-test-community curtis-test-status
 
 help: ## Show this help
 	@grep -h -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -77,6 +78,32 @@ deploy-art: ## Deploy traits, blobs, art and renderer
 
 deploy: ## Deploy Snowmans (RENDERER must be set in .env)
 	forge script script/DeploySantAdam.s.sol $(FORGE_ARGS) --broadcast -vv
+
+# ---------------------------------------------------------------
+# Curtis test on the MAIN Snowmans contract (20-token test supply)
+# Reads TEST_THANK_WALLETS, TEST_COMMUNITY_HOLDER, TEST_COMMUNITY_CAP,
+# CURTIS_TEST_SUPPLY, SECRET, NONCE from .env.
+# ---------------------------------------------------------------
+
+curtis-test-deploy: ## Deploy main Snowmans + test renderer to Curtis; commits seed and opens PHASE1
+	forge script script/DeployCurtisSnowmansTest.s.sol $(FORGE_ARGS) --broadcast -vv
+
+curtis-test-whitelist: ## Apply TEST_THANK_WALLETS (2 reserved mints each) to the main contract
+	@test -n "$(TEST_THANK_WALLETS)" || (echo "Set TEST_THANK_WALLETS in .env"; exit 1)
+	cast send $(NFT) "setWhiteListedAddressesPhase1(address[],bool)" "[$(TEST_THANK_WALLETS)]" true $(FORGE_ARGS)
+
+curtis-test-community: ## Register TEST_COMMUNITY_CONTRACT with TEST_COMMUNITY_CAP
+	@test -n "$(TEST_COMMUNITY_CONTRACT)" || (echo "Set TEST_COMMUNITY_CONTRACT in .env"; exit 1)
+	cast send $(NFT) "registerCommunity(address,uint256)" $(TEST_COMMUNITY_CONTRACT) $(TEST_COMMUNITY_CAP) $(FORGE_ARGS)
+
+curtis-test-status: ## Print the main Curtis test collection state
+	@test -n "$(NFT)" || (echo "Set NFT_ADDRESS in .env"; exit 1)
+	@echo "NFT: $(NFT)"
+	@cast call $(NFT) "i_maxSupply()(uint256)" --rpc-url $(RPC)
+	@cast call $(NFT) "s_totalMinted()(uint256)" --rpc-url $(RPC)
+	@cast call $(NFT) "s_mintPhase()(uint8)" --rpc-url $(RPC)
+	@cast call $(NFT) "s_thankAdamReserved()(uint256)" --rpc-url $(RPC)
+	@cast call $(NFT) "s_communityCounter()(uint8)" --rpc-url $(RPC)
 
 # ---------------------------------------------------------------
 # XMAS 26 Curtis test collection (small test supply; see docs guide)
