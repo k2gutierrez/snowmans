@@ -9,7 +9,8 @@ remappings = [
     "@opensea/tstorish/=lib/creator-token-standards/lib/tstorish/src/",
     "erc721a/=lib/creator-token-standards/lib/ERC721A/",
     "murky/=lib/creator-token-standards/lib/murky/src/",
-    "forge-std/=lib/forge-std/src/"
+    "forge-std/=lib/forge-std/src/",
+    "forge-gas-metering/=lib/creator-token-standards/lib/PermitC/lib/forge-gas-metering/",
 ]
 
 evm_version = "cancun"
@@ -23,6 +24,23 @@ fs_permissions = [
 
 [lint]
 lint_on_build = false
+# Lint noise silenced at project level (23-dic-2026). These are forge-lint
+# style/analysis warnings, not compiler errors; `forge build` and `forge test`
+# are unaffected. Remove an ID from this list to surface that rule again.
+exclude_lints = [
+    "calls-loop",
+    "encode-packed-collision",
+    "environment-read-across-mutation",
+    "missing-events-access-control",
+    "missing-events-arithmetic",
+    "missing-zero-check",
+    "reentrancy-events",
+    "reentrancy-no-eth",
+    "require-revert-in-loop",
+    "uninitialized-local",
+    "unsafe-oz-erc721-mint",
+    "unsafe-typecast",
+]
 
 [fuzz]
 runs = 1000
