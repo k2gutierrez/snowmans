@@ -42,7 +42,7 @@ FORGE_ARGS = --rpc-url $(RPC) --account $(ACCOUNT)
 	set-ruleset ruleset-status create-list list-id add-to-list apply-list \
 	xmas26-test-deploy xmas26-test-configure xmas26-test-status \
 	curtis-test-deploy curtis-test-whitelist curtis-test-community curtis-test-status \
-	curtis-test-community-deploy curtis-test-transfer-owner curtis-test-community-nft
+	curtis-test-community-deploy curtis-test-transfer-owner curtis-test-community-nft curtis-prodart-deploy
 
 help: ## Show this help
 	@grep -h -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -88,6 +88,9 @@ deploy: ## Deploy Snowmans (RENDERER must be set in .env)
 
 curtis-test-deploy: ## Deploy main Snowmans + test renderer to Curtis; commits seed and opens PHASE1
 	forge script script/DeployCurtisSnowmansTest.s.sol $(FORGE_ARGS) --broadcast -vv
+
+curtis-prodart-deploy: ## Deploy a NEW Curtis 20 collection with real production Snowie art/traits + PHASE1 + owner transfer
+	forge script script/DeployCurtisProductionArt20.s.sol $(FORGE_ARGS) --broadcast -vv
 
 curtis-test-whitelist: ## Apply TEST_THANK_WALLETS (2 reserved mints each) to the main contract
 	@test -n "$(TEST_THANK_WALLETS)" || (echo "Set TEST_THANK_WALLETS in .env"; exit 1)
