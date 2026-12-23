@@ -10,7 +10,7 @@ import {ISnowmanRenderer} from "./interfaces/ISnowmanRenderer.sol";
 import {IERC6551Registry} from "./interfaces/IERC6551Registry.sol";
 import {IERC6551Account} from "./interfaces/IERC6551Account.sol";
 import {ArtworkShuffle} from "./libraries/ArtworkShuffle.sol";
-import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
+import {IERC721} from "lib/creator-token-standards/lib/openzeppelin-contracts/contracts/token/ERC721/IERC721.sol";
 
 contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     
