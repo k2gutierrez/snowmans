@@ -42,7 +42,7 @@ FORGE_ARGS = --rpc-url $(RPC) --account $(ACCOUNT)
 	set-ruleset ruleset-status create-list list-id add-to-list apply-list \
 	xmas26-test-deploy xmas26-test-configure xmas26-test-status \
 	curtis-test-deploy curtis-test-whitelist curtis-test-community curtis-test-status \
-	curtis-test-community-deploy curtis-test-transfer-owner
+	curtis-test-community-deploy curtis-test-transfer-owner curtis-test-community-nft
 
 help: ## Show this help
 	@grep -h -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -96,6 +96,10 @@ curtis-test-whitelist: ## Apply TEST_THANK_WALLETS (2 reserved mints each) to th
 curtis-test-community: ## Register TEST_COMMUNITY_CONTRACT with TEST_COMMUNITY_CAP
 	@test -n "$(TEST_COMMUNITY_CONTRACT)" || (echo "Set TEST_COMMUNITY_CONTRACT in .env"; exit 1)
 	cast send $(NFT) "registerCommunity(address,uint256)" $(TEST_COMMUNITY_CONTRACT) $(TEST_COMMUNITY_CAP) $(FORGE_ARGS)
+
+curtis-test-community-nft: ## Deploy ONLY a test community NFT (no owner needed); register it later in /admin
+	@test -n "$(TEST_COMMUNITY_HOLDER)" || (echo "Set TEST_COMMUNITY_HOLDER in .env"; exit 1)
+	forge script script/DeployCurtisCommunityNFT.s.sol $(FORGE_ARGS) --broadcast -vv
 
 curtis-test-community-deploy: ## Deploy + register a test community NFT (token 1 -> TEST_COMMUNITY_HOLDER)
 	@test -n "$(TEST_COMMUNITY_HOLDER)" || (echo "Set TEST_COMMUNITY_HOLDER in .env"; exit 1)
