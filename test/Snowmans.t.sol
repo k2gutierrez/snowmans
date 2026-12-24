@@ -1534,23 +1534,24 @@ interface IValidatorPolicy {
 }
 
 ////////////////////////////////////////////////////////////
-// Curtis fork smoke tests (opt-in: CURTIS_RPC_URL)
+// Ethereum mainnet fork smoke tests (opt-in: MAINNET_RPC_URL)
 ////////////////////////////////////////////////////////////
 
-contract SnowmansForkTest is Test {
+contract SnowmansMainnetForkTest is Test {
     uint256 internal constant FORK_SUPPLY = 20;
-    address internal constant CURTIS_VALIDATOR = 0x721C008fdff27BF06E7E123956E2Fe03B63342e3;
+    address internal constant MAINNET_VALIDATOR = 0x721C008fdff27BF06E7E123956E2Fe03B63342e3;
     address internal constant ERC6551_REGISTRY = 0x000000006551c19487814612e58FE06813775758;
     address internal constant TOKENBOUND_IMPLEMENTATION = 0x41C8f39463A868d3A88af00cd0fe7102F30E44eC;
     address internal constant ALICE = address(0xA11CE);
     address internal constant BOB = address(0xB0B);
 
-    function _selectCurtis() internal returns (bool) {
-        string memory rpc = vm.envOr("CURTIS_RPC_URL", string(""));
+    function _selectMainnet() internal returns (bool) {
+        string memory rpc = vm.envOr("MAINNET_RPC_URL", string(""));
+        if (bytes(rpc).length == 0) rpc = vm.envOr("ETH_RPC_URL", string(""));
         if (bytes(rpc).length == 0) return false;
 
         vm.createSelectFork(rpc);
-        return block.chainid == 33111;
+        return block.chainid == 1;
     }
 
     function _deployFork(bool tbaEnabled_) internal returns (Snowmans, MockRenderer) {
@@ -1563,7 +1564,7 @@ contract SnowmansForkTest is Test {
             address(0x7DEA5),
             address(0xFEE),
             500,
-            CURTIS_VALIDATOR,
+            MAINNET_VALIDATOR,
             tbaEnabled_ ? ERC6551_REGISTRY : address(0),
             tbaEnabled_ ? TOKENBOUND_IMPLEMENTATION : address(0),
             tbaEnabled_
@@ -1571,9 +1572,9 @@ contract SnowmansForkTest is Test {
         return (s, renderer);
     }
 
-    function testForkCurtisLaunchConfig() public {
-        if (!_selectCurtis()) {
-            vm.skip(true, "CURTIS_RPC_URL not set or not Curtis");
+    function testForkMainnetLaunchConfig() public {
+        if (!_selectMainnet()) {
+            vm.skip(true, "MAINNET_RPC_URL not set or not Ethereum mainnet");
             return;
         }
 
@@ -1599,9 +1600,9 @@ contract SnowmansForkTest is Test {
         assertEq(s.ownerOf(1), address(0xB0B));
     }
 
-    function testForkCurtisTba() public {
-        if (!_selectCurtis()) {
-            vm.skip(true, "CURTIS_RPC_URL not set or not Curtis");
+    function testForkMainnetTba() public {
+        if (!_selectMainnet()) {
+            vm.skip(true, "MAINNET_RPC_URL not set or not Ethereum mainnet");
             return;
         }
 
@@ -1632,9 +1633,9 @@ contract SnowmansForkTest is Test {
         assertEq(s.accountOf(1), account_);
     }
 
-    function testForkCurtisRulesetVanillaAllowsOperator() public {
-        if (!_selectCurtis()) {
-            vm.skip(true, "CURTIS_RPC_URL not set or not Curtis");
+    function testForkMainnetRulesetVanillaAllowsOperator() public {
+        if (!_selectMainnet()) {
+            vm.skip(true, "MAINNET_RPC_URL not set or not Ethereum mainnet");
             return;
         }
 
@@ -1663,9 +1664,9 @@ contract SnowmansForkTest is Test {
         s.transferFrom(ALICE, address(0xC0FFEE), 1);
 
         // Vanilla ruleset allows every operator.
-        IValidatorPolicy(CURTIS_VALIDATOR).setRulesetOfCollection(address(s), 1, address(0), 0, 0);
+        IValidatorPolicy(MAINNET_VALIDATOR).setRulesetOfCollection(address(s), 1, address(0), 0, 0);
 
-        (uint8 rulesetId,,,,,) = IValidatorPolicy(CURTIS_VALIDATOR).getCollectionSecurityPolicy(address(s));
+        (uint8 rulesetId,,,,,) = IValidatorPolicy(MAINNET_VALIDATOR).getCollectionSecurityPolicy(address(s));
         assertEq(rulesetId, 1);
 
         vm.prank(BOB);

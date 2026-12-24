@@ -15,7 +15,7 @@ NFT       ?= $(NFT_ADDRESS)
 AMOUNT    ?= 1
 TOKEN     ?= 1
 WL        ?=
-CURTIS_RPC_URL ?= https://rpc.curtis.apechain.com
+MAINNET_RPC_URL ?= https://ethereum-rpc.publicnode.com
 
 # ERC721C validator policy (see README)
 VALIDATOR      ?= $(TRANSFER_VALIDATOR)
@@ -59,8 +59,8 @@ build: ## Compile and show contract sizes
 test: ## Run unit tests
 	forge test -vv
 
-test-fork: ## Run the Curtis fork tests
-	CURTIS_RPC_URL=$(CURTIS_RPC_URL) forge test --match-contract SnowmansForkTest -vvv
+test-fork: ## Run the Ethereum mainnet fork tests
+	MAINNET_RPC_URL=$(MAINNET_RPC_URL) forge test --match-contract SnowmansMainnetForkTest -vvv
 
 fmt: ## Format Solidity
 	forge fmt
