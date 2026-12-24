@@ -10,7 +10,7 @@ SHELL := /bin/bash
 -include .env
 
 ACCOUNT   ?= k2-new
-RPC       ?= https://rpc.curtis.apechain.com
+RPC       ?= https://ethereum-rpc.publicnode.com
 NFT       ?= $(NFT_ADDRESS)
 AMOUNT    ?= 1
 TOKEN     ?= 1

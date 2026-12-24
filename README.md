@@ -2,7 +2,7 @@
 
 Official collection name **XMAS 26**, token symbol **XMAS26**. Activation: **THANK ADAM (TA) · thankadam.com**.
 
-900 fully on-chain Christmas snowmen. The artwork, traits and metadata live in
+400 fully on-chain Christmas snowmen. The artwork, traits and metadata live in
 immutable contracts; the collection contract only handles minting, royalties,
 transfers (ERC721C) and the commit-reveal artwork shuffle.
 
@@ -10,13 +10,13 @@ transfers (ERC721C) and the commit-reveal artwork shuffle.
 
 | Path | Purpose |
 | --- | --- |
-| `src/SnowmanTraits.sol` | Packed traits of all 900 artworks |
+| `src/SnowmanTraits.sol` | Packed traits of all 400 artworks |
 | `src/SnowmanArtData.sol` | Bytecode blob container |
 | `src/SnowmanArt.sol` | Static SVG + animated HTML engine |
 | `src/SnowmanRenderer.sol` | ERC-721 metadata |
 | `src/Snowmans.sol` | ERC721C collection, open whitelist/community mint, reveal, optional ERC-6551 |
 | `art-data/` | Blob files and manifest |
-| `test/Snowmans.t.sol` | Collection tests (unit + fuzz + Curtis fork) |
+| `test/Snowmans.t.sol` | Collection tests (unit + fuzz + Ethereum mainnet fork) |
 
 ## Requirements
 
@@ -39,7 +39,7 @@ cp .env.example .env
 accounts (recommended); in that mode the ERC-6551 registry and implementation
 are not required at all.
 
-## Typical flow (Curtis testnet)
+## Typical flow (Ethereum mainnet)
 
 ```shell
 make build
@@ -65,7 +65,7 @@ make assign-artwork
 make status
 ```
 
-`make test-fork` runs the same flow against a Curtis fork (requires network).
+`make test-fork` runs the same flow against an Ethereum mainnet fork (requires network).
 
 ## Mainnet
 
@@ -76,10 +76,10 @@ with the same targets. `RPC` can also be passed per command:
 make deploy RPC=https://ethereum-rpc.publicnode.com
 ```
 
-Mainnet has EIP-2935, so the reveal can be completed up to 8,191 blocks after
-the target block. Curtis has no EIP-2935: only the standard 256-block window
-works. `scheduleReveal` can be called again once the window expires if the seed
-was never generated, so a missed window no longer bricks the collection.
+Ethereum mainnet has EIP-2935, so the reveal can be completed up to 8,191 blocks
+after the target block. Chains without EIP-2935 only have the standard
+256-block window. `scheduleReveal` can be called again once the window expires
+if the seed was never generated, so a missed window no longer bricks the collection.
 
 ## Validator policy (do this before minting)
 
@@ -178,8 +178,8 @@ The signing account is passed to Foundry with `--account`; override it with
 ## Tests
 
 ```shell
-make test        # 120 unit tests + 3 opt-in fork tests
-make test-fork   # opt-in Curtis fork tests
+make test        # 120 unit tests + 3 mainnet fork tests
+make test-fork   # Ethereum mainnet fork tests
 ```
 
 The suite covers every custom revert, access control, open whitelist/community mint, whitelist

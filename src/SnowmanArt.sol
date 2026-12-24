@@ -11,13 +11,13 @@ contract SnowmanArt {
     error InvalidTraits();
     error InvalidBlob(uint256 index);
 
-    uint256 public constant SUPPLY = 900;
+    uint256 public constant SUPPLY = 400;
     uint256 public constant BLOB_COUNT = 6;
-    bytes32 public constant TRAITS_HASH = 0x9c65e46bf502e6f3283ff41a64619ff07f7258a9fdda511ec0ab02fc75c576ce;
+    bytes32 public constant TRAITS_HASH = 0x3ac3dcbdc987e39abbd9b8dc175ad127b74f898efee92931385107f4cc2b33c0;
     SnowmanTraits public immutable i_traits;
     address[6] private _blobs;
 
-    // Blob 0: 900 * 8 layer IDs, then 203 five-byte location records.
+    // Blob 0: 400 * 8 layer IDs, then 192 five-byte location records.
     // Blob 1: original V9 JavaScript engine. Blobs 2-5: static vector data.
     constructor(address traits_, address[6] memory blobs_) {
         if (traits_.code.length == 0) revert InvalidTraits();
@@ -27,12 +27,12 @@ contract SnowmanArt {
         }
         i_traits = traits;
         bytes32[6] memory expected = [
-            bytes32(0x07e4a99911d649bf79e5fc3caf9d65c87e40dc51bbc44b79b0be90d922f79d3a),
+            bytes32(0xbbe677ddaa25a98c18b50025e40acc92ec55841eb2b0573adb69e8a505db9941),
             bytes32(0x718b5fe5c48b504b1e2ab1bf2a4d57e0357dab00a4a2b9978cd0b425491f82a5),
-            bytes32(0x004b7b00337e75a45b16a994f5108774b6f12b83d6c9c5adeea78cea7a9e4b0f),
-            bytes32(0xb0ffb9ae2bf9db700e0678e4dab17879d65bdab44eefdb73bc2c8c52c14ceaa5),
-            bytes32(0xcdf94a6bf871eb73bf487506ed53620904217e8296c6f85cd23ff66d4b09049d),
-            bytes32(0x27cb875fd0166667b603669abc4e7e4f2236fcbdb8b1c433b2b22cde1f651e84)
+            bytes32(0x1461fabd1b641973de9ebce0e4a0661639e3798992c2dc02ba1abef824556da3),
+            bytes32(0x829be14887916b7c2ea00e4fd1642bf4c9a007efda80989fc2d4a55d38bb36c6),
+            bytes32(0xbeadc8d4196a430348675617cb28383fd40c5082c409e5e401818c78e5acfe95),
+            bytes32(0x6efc867ff2e5441d44d1105bbae3f140e559f062d84e9bb27d5cfb56b1d552e2)
         ];
         for (uint256 i; i < BLOB_COUNT; ++i) {
             if (blobs_[i].codehash != expected[i]) revert InvalidBlob(i);
@@ -76,7 +76,7 @@ contract SnowmanArt {
         bytes memory ids = _read(0, (artworkId - 1) * 8, 8);
         bytes memory data = new bytes(0);
         for (uint256 i; i < 8; ++i) {
-            bytes memory loc = _read(0, 7200 + uint256(uint8(ids[i])) * 5, 5);
+            bytes memory loc = _read(0, 3200 + uint256(uint8(ids[i])) * 5, 5);
             uint256 shard = uint8(loc[0]);
             uint256 offset = (uint256(uint8(loc[1])) << 8) | uint8(loc[2]);
             uint256 size = (uint256(uint8(loc[3])) << 8) | uint8(loc[4]);

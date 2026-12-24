@@ -21,35 +21,35 @@ contract SnowmanArtTest is Test {
     }
 
     function testStaticReferenceHashes() public view {
-        assertEq(sha256(bytes(art.staticSVG(1))), hex"7ce1d9aae75c3f2d2f9f8237942380aba177b45e1d945beb115f0ccee31851d2");
+        assertEq(sha256(bytes(art.staticSVG(1))), hex"d9072f8b6a11c0f5ca87c7209fa4064c4f25dc69d68a4bf33e1a664cc8505e29");
         assertEq(
-            sha256(bytes(art.staticSVG(448))), hex"3fde0180f702d8a1d74b16bc511dfb6d9c18fd1410c75f2b9ff701bd90fbef25"
+            sha256(bytes(art.staticSVG(20))), hex"5e912ee124520171dd641c1328e7a9882c79116cf2ece361fdd38975e8727c85"
         );
         assertEq(
-            sha256(bytes(art.staticSVG(900))), hex"5361b261f500324591b0971d14f26d3a9a89f6a60a94838d6fef521a13780be9"
+            sha256(bytes(art.staticSVG(400))), hex"314fbe33d2764af068730043833773a12b406dbf3e248016cfb36e99cc9bcbb0"
         );
     }
 
     function testDataUris() public view {
         assertEq(
-            art.imageURI(448), string.concat("data:image/svg+xml;base64,", Base64.encode(bytes(art.staticSVG(448))))
+            art.imageURI(20), string.concat("data:image/svg+xml;base64,", Base64.encode(bytes(art.staticSVG(20))))
         );
         assertEq(
-            art.animationURI(448), string.concat("data:text/html;base64,", Base64.encode(bytes(art.animationHTML(448))))
+            art.animationURI(20), string.concat("data:text/html;base64,", Base64.encode(bytes(art.animationHTML(20))))
         );
     }
 
     function testAnimationContainsOriginalEngineAndTraits() public view {
-        bytes memory html = bytes(art.animationHTML(448));
+        bytes memory html = bytes(art.animationHTML(20));
         assertTrue(_contains(html, bytes("const S=64,FRAMES=32,DELAY=100;")));
-        assertTrue(_contains(html, bytes("const traits=[10,8,0,0,0,0,3]")));
+        assertTrue(_contains(html, bytes("const traits=[10,8,3,2,3,0,3]")));
     }
 
     function testInvalidIds() public {
         vm.expectRevert(SnowmanArt.InvalidArtworkId.selector);
         art.staticSVG(0);
         vm.expectRevert(SnowmanArt.InvalidArtworkId.selector);
-        art.animationHTML(901);
+        art.animationHTML(401);
     }
 
     function testWrongBlobRejected() public {

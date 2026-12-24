@@ -15,8 +15,8 @@ contract SnowmanRenderer is ISnowmanRenderer {
     error InvalidArtworkId();
     error InvalidLayer();
 
-    uint256 public constant override SUPPLY = 900;
-    bytes32 private constant V9_TRAITS_HASH = 0x9c65e46bf502e6f3283ff41a64619ff07f7258a9fdda511ec0ab02fc75c576ce;
+    uint256 public constant override SUPPLY = 400;
+    bytes32 private constant V9_TRAITS_HASH = 0x3ac3dcbdc987e39abbd9b8dc175ad127b74f898efee92931385107f4cc2b33c0;
     string private constant DESCRIPTION =
         "A gift for being thankful. A commemorative digital collectible celebrating Christmas 2026 and the power of gratitude. No roadmap. No promised utility. Just a little piece of Christmas.";
     string private constant UNREVEALED_SVG =

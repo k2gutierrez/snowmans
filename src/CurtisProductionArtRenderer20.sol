@@ -6,7 +6,7 @@ import {SnowmanRenderer} from "./SnowmanRenderer.sol";
 
 /// @notice Curtis 20-token test renderer that shows the real production Snowie
 /// artwork and traits immediately, before the official global reveal. It wraps
-/// the deployed 900-art SnowmanRenderer and uses the token id as the artwork id
+/// the deployed 400-art SnowmanRenderer and uses the token id as the artwork id
 /// while the Snowmans reveal has not assigned the shuffled artwork order.
 /// Test-only adapter: do NOT use this renderer for the production collection.
 contract CurtisProductionArtRenderer20 is ISnowmanRenderer {

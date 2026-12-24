@@ -11,7 +11,7 @@ import {CurtisProductionArtRenderer20} from "../src/CurtisProductionArtRenderer2
 import {Xmas26TestCommunity} from "../src/Xmas26Test.sol";
 
 /// @notice Deploys a fresh Curtis 20-token Snowmans collection that renders the
-/// real 900-art production Snowie images/traits from block one (test adapter,
+/// real 400-art production Snowie images/traits from block one (test adapter,
 /// no shuffled reveal required). Reuses the production art-data stack.
 ///
 ///   make curtis-prodart-deploy
@@ -90,7 +90,7 @@ contract DeployCurtisProductionArt20 is Script {
         vm.stopBroadcast();
 
         console2.log("Snowmans (new XMAS26 curtis contract):", address(snowmans));
-        console2.log("Production art renderer (900):", address(productionRenderer));
+        console2.log("Production art renderer (400):", address(productionRenderer));
         console2.log("20-token wrapper renderer:", address(renderer));
         console2.log("SnowmanArt:", address(art));
         console2.log("SnowmanTraits:", address(traits));

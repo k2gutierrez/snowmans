@@ -18,9 +18,9 @@ contract DeploySantAdam is Script {
         bool tbaEnabled;
     }
 
-    uint256 private constant MAX_SUPPLY = 900;
+    uint256 private constant MAX_SUPPLY = 400;
     address private constant ERC6551_REGISTRY = 0x000000006551c19487814612e58FE06813775758;
-    bytes32 private constant MANIFEST_HASH = 0x9c65e46bf502e6f3283ff41a64619ff07f7258a9fdda511ec0ab02fc75c576ce;
+    bytes32 private constant MANIFEST_HASH = 0x3ac3dcbdc987e39abbd9b8dc175ad127b74f898efee92931385107f4cc2b33c0;
 
     Snowmans public counter;
 
