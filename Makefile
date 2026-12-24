@@ -37,7 +37,7 @@ FORGE_ARGS = --rpc-url $(RPC) --account $(ACCOUNT)
 
 .PHONY: help build test test-fork fmt clean snapshot \
 	deploy-art deploy seed-commitment commit-seed verify-seed \
-	phase phase1 phase2 finished max-per-wallet whitelist1 whitelist2 \
+	whitelist1 \
 	mint treasury-mint schedule-reveal generate-seed assign-artwork \
 	tba-enable create-account account status \
 	set-ruleset ruleset-status create-list list-id add-to-list apply-list \
@@ -87,7 +87,7 @@ deploy: ## Deploy Snowmans (RENDERER must be set in .env)
 # CURTIS_TEST_SUPPLY, SECRET, NONCE from .env.
 # ---------------------------------------------------------------
 
-curtis-test-deploy: ## Deploy main Snowmans + test renderer to Curtis; commits seed and opens PHASE1
+curtis-test-deploy: ## Deploy main Snowmans + test renderer to Blue; commits seed (whitelist mint is open)
 	forge script script/DeployCurtisSnowmansTest.s.sol $(FORGE_ARGS) --broadcast -vv
 
 curtis-prodart-deploy: ## Deploy the Blue 20 collection with real production art (legacy gas price caps the upfront balance)
@@ -118,7 +118,6 @@ curtis-test-status: ## Print the main Curtis test collection state
 	@echo "NFT: $(NFT)"
 	@cast call $(NFT) "i_maxSupply()(uint256)" --rpc-url $(RPC)
 	@cast call $(NFT) "s_totalMinted()(uint256)" --rpc-url $(RPC)
-	@cast call $(NFT) "s_mintPhase()(uint8)" --rpc-url $(RPC)
 	@cast call $(NFT) "s_thankAdamReserved()(uint256)" --rpc-url $(RPC)
 	@cast call $(NFT) "s_communityCounter()(uint8)" --rpc-url $(RPC)
 
@@ -157,33 +156,21 @@ seed-commitment: ## Print the seed commitment for this chain and NFT
 	@test -n "$(NONCE)" || (echo "NONCE is not set"; exit 1)
 	@echo "$(COMMITMENT)"
 
-commit-seed: seed-commitment ## Commit the seed hash (before opening phase 1)
+commit-seed: seed-commitment ## Commit the seed hash (required before the first mint)
 	cast send $(NFT) "commitSeed(bytes32)" $(COMMITMENT) $(FORGE_ARGS)
 
 verify-seed: ## Verify SECRET/NONCE against the on-chain commitment
 	cast call $(NFT) "verifySeedSecret(string,bytes32)(bool)" "$(SECRET)" $(NONCE) --rpc-url $(RPC)
 
 # ---------------------------------------------------------------
-# Mint phases
+# Minting
 # ---------------------------------------------------------------
 
-phase: ## Advance the mint phase (CLOSED -> PHASE1 -> PHASE2 -> FINISHED)
-	cast send $(NFT) "changeMintPhase()" $(FORGE_ARGS)
-
-phase1 phase2 finished: phase ## Aliases for the phase transitions
-
-max-per-wallet: ## Set max per wallet (AMOUNT=1)
-	cast send $(NFT) "setMaxPerWallet(uint8)" $(AMOUNT) $(FORGE_ARGS)
-
-whitelist1: ## Add phase-1 addresses (WL=0xAddr1,0xAddr2)
+whitelist1: ## Add ThankAdam whitelist addresses (WL=0xAddr1,0xAddr2)
 	@test -n "$(WL)" || (echo "WL is empty"; exit 1)
 	cast send $(NFT) "setWhiteListedAddressesPhase1(address[],bool)" "[$(WL)]" true $(FORGE_ARGS)
 
-whitelist2: ## Add phase-2 addresses (WL=0xAddr1,0xAddr2)
-	@test -n "$(WL)" || (echo "WL is empty"; exit 1)
-	cast send $(NFT) "setWhiteListedAddressesPhase2(address[],bool)" "[$(WL)]" true $(FORGE_ARGS)
-
-mint: ## Mint from the current phase (AMOUNT=1)
+mint: ## Mint ThankAdam whitelist tokens (AMOUNT=1 or 2)
 	cast send $(NFT) "mintSnowMan(uint256)" $(AMOUNT) $(FORGE_ARGS)
 
 treasury-mint: ## Mint remaining supply to the treasury (AMOUNT=1)
@@ -249,8 +236,9 @@ apply-list: ## Apply a list to the collection (LIST_ID=...)
 status: ## Read the on-chain collection status
 	@echo "rpc:            $(RPC)"
 	@echo "chainId:        $$(cast chain-id --rpc-url $(RPC))"
-	@echo "phase:          $$(cast call $(NFT) 's_mintPhase()(uint8)' --rpc-url $(RPC))  (0=CLOSED 1=PHASE1 2=PHASE2 3=FINISHED)"
 	@echo "totalMinted:    $$(cast call $(NFT) 's_totalMinted()(uint256)' --rpc-url $(RPC))"
+	@echo "thankAdamReserved: $$(cast call $(NFT) 's_thankAdamReserved()(uint256)' --rpc-url $(RPC))"
+	@echo "communityCount: $$(cast call $(NFT) 's_communityCounter()(uint8)' --rpc-url $(RPC))"
 	@echo "maxSupply:      $$(cast call $(NFT) 'i_maxSupply()(uint256)' --rpc-url $(RPC))"
 	@echo "remaining:      $$(cast call $(NFT) 'remainingSupply()(uint256)' --rpc-url $(RPC))"
 	@echo "seedGenerated:  $$(cast call $(NFT) 's_seedGenerated()(bool)' --rpc-url $(RPC))"

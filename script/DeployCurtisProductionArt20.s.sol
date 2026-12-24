@@ -18,6 +18,7 @@ import {Xmas26TestCommunity} from "../src/Xmas26Test.sol";
 ///
 /// Reads TEST_THANK_WALLETS, SECRET, NONCE, NEW_OWNER, CURTIS_TEST_TREASURY,
 /// CURTIS_TEST_ROYALTY_RECEIVER and NFT_NAME/NFT_SYMBOL from .env.
+/// The contract has no phases: whitlist and collection mints are open at launch.
 contract DeployCurtisProductionArt20 is Script {
     uint256 private constant SUPPLY = 20;
 
@@ -79,7 +80,6 @@ contract DeployCurtisProductionArt20 is Script {
                 abi.encode("SANTADAM_SEED_COMMITMENT_V1", block.chainid, address(snowmans), secret, nonce)
             );
             snowmans.commitSeed(commitment);
-            snowmans.changeMintPhase(); // CLOSED -> PHASE1
             opened = true;
         }
 
@@ -96,7 +96,7 @@ contract DeployCurtisProductionArt20 is Script {
         console2.log("SnowmanTraits:", address(traits));
         console2.log("Whitelisted ThankAdam wallets:", thankWallets.length);
         if (testCommunity != address(0)) console2.log("Test community (token 1 to holder):", testCommunity);
-        console2.log("Seed committed + PHASE1 open:", opened);
+        console2.log("Seed committed (minting is open):", opened);
         console2.log("New owner:", newOwner);
         console2.log("");
         console2.log("Update adam/src/features/xmas26-test/network.ts:");

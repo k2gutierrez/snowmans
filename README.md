@@ -14,7 +14,7 @@ transfers (ERC721C) and the commit-reveal artwork shuffle.
 | `src/SnowmanArtData.sol` | Bytecode blob container |
 | `src/SnowmanArt.sol` | Static SVG + animated HTML engine |
 | `src/SnowmanRenderer.sol` | ERC-721 metadata |
-| `src/Snowmans.sol` | ERC721C collection, mint phases, reveal, optional ERC-6551 |
+| `src/Snowmans.sol` | ERC721C collection, open whitelist/community mint, reveal, optional ERC-6551 |
 | `art-data/` | Blob files and manifest |
 | `test/Snowmans.t.sol` | Collection tests (unit + fuzz + Curtis fork) |
 
@@ -53,15 +53,10 @@ make set-ruleset RULESET_ID=1   # ERC721C policy: vanilla (see below)
 make ruleset-status
 
 make seed-commitment            # prints the commitment for this chain + address
-make commit-seed                # must run before opening phase 1
+make commit-seed                # required before the first mint (no phases)
 make whitelist1 WL=0xAddr1,0xAddr2
-make phase                      # CLOSED -> PHASE1
-make mint AMOUNT=1
-
-make phase                      # PHASE1 -> PHASE2
-make whitelist2 WL=0xAddr3
-make phase                      # PHASE2 -> FINISHED
-make treasury-mint AMOUNT=...   # mint the remainder to the treasury
+make mint AMOUNT=1              # up to 2 per whitelisted wallet
+make treasury-mint AMOUNT=...   # optional; the remainder to the treasury
 
 make schedule-reveal            # target block = current + 20
 # wait at least 1 block after the target block
@@ -161,8 +156,9 @@ is not used by the Makefile; it recomputes the hash from `SECRET`, `NONCE`,
 `NFT_ADDRESS` and the RPC chain id.
 
 Compute and commit **after** the collection is deployed (the commitment is
-bound to the chain and the collection address) and **before** advancing from
-`CLOSED` to `PHASE1`.
+bound to the chain and the collection address) and **before the first mint**. The
+contract has no phases: both the whitelist and collection mints are open, and
+`_mintSnowmen` reverts with `SeedNotCommitted` until the seed is committed.
 
 Important: the current `generateSeed()` does not use `SECRET` or `NONCE`. The
 final seed is derived from the target block hash plus the stored commitment and
@@ -182,11 +178,11 @@ The signing account is passed to Foundry with `--account`; override it with
 ## Tests
 
 ```shell
-make test        # 117 unit tests + 3 opt-in fork tests
+make test        # 120 unit tests + 3 opt-in fork tests
 make test-fork   # opt-in Curtis fork tests
 ```
 
-The suite covers every custom revert, access control, mint phases, whitelist
+The suite covers every custom revert, access control, open whitelist/community mint, whitelist
 caps, treasury minting, seed commitment, both block-hash paths (EIP-2935 and the
 256-block `blockhash`), reveal recovery, the shuffled artwork permutation,
 ERC721C validation, optional ERC-6551 account creation and the ownership-cycle

@@ -260,17 +260,14 @@ contract SnowmansTest is Test {
 
     function _openPhase1(Snowmans s) internal {
         s.commitSeed(_commitment(address(s)));
-        s.changeMintPhase();
     }
 
     function _toPhase2(Snowmans s) internal {
         _openPhase1(s);
-        s.changeMintPhase();
     }
 
     function _toFinished(Snowmans s) internal {
-        _toPhase2(s);
-        s.changeMintPhase();
+        _openPhase1(s);
     }
 
     function _whitelist1(Snowmans s, address who) internal {
@@ -498,10 +495,9 @@ contract SnowmansTest is Test {
     ////////////////////////////////////////////////////////////
 
     function testOnlyOwnerFunctions() public {
-        _expectOnlyOwner(snowmans, abi.encodeCall(Snowmans.changeMintPhase, ()));
-        _expectOnlyOwner(snowmans, abi.encodeCall(Snowmans.setMaxPerWallet, (2)));
         _expectOnlyOwner(snowmans, abi.encodeCall(Snowmans.commitSeed, (bytes32(uint256(1)))));
         _expectOnlyOwner(snowmans, abi.encodeCall(Snowmans.mintRemainingToTreasury, (1)));
+        _expectOnlyOwner(snowmans, abi.encodeCall(Snowmans.mintOwner, (address(uint160(1)), 1)));
         _expectOnlyOwner(snowmans, abi.encodeCall(Snowmans.setCreateAccountStatus, (true)));
         _expectOnlyOwner(
             snowmans, abi.encodeWithSelector(bytes4(keccak256("setTransferValidator(address)")), address(validator))
@@ -517,66 +513,17 @@ contract SnowmansTest is Test {
     // Phases
     ////////////////////////////////////////////////////////////
 
-    function testChangeMintPhaseRequiresCommitment() public {
-        vm.expectRevert(Snowmans.SeedNotCommitted.selector);
-        snowmans.changeMintPhase();
-    }
-
-    function testChangeMintPhaseSequence() public {
-        snowmans.commitSeed(_commitment(address(snowmans)));
-
-        vm.expectEmit(false, false, false, true, address(snowmans));
-        emit Snowmans.PhaseChanged(Snowmans.Phases.PHASE1, block.timestamp);
-        snowmans.changeMintPhase();
-        assertTrue(snowmans.s_mintPhase() == Snowmans.Phases.PHASE1);
-
-        vm.expectEmit(false, false, false, true, address(snowmans));
-        emit Snowmans.PhaseChanged(Snowmans.Phases.PHASE2, block.timestamp);
-        snowmans.changeMintPhase();
-        assertTrue(snowmans.s_mintPhase() == Snowmans.Phases.PHASE2);
-
-        vm.expectEmit(false, false, false, true, address(snowmans));
-        emit Snowmans.PhaseChanged(Snowmans.Phases.FINISHED, block.timestamp);
-        snowmans.changeMintPhase();
-        assertTrue(snowmans.s_mintPhase() == Snowmans.Phases.FINISHED);
-
-        vm.expectRevert(Snowmans.MintAlreadyClosed.selector);
-        snowmans.changeMintPhase();
-    }
-
-    function testSetMaxPerWallet() public {
-        assertEq(snowmans.s_maxPerWallet(), 1);
-
-        vm.expectRevert(Snowmans.InvalidAmount.selector);
-        snowmans.setMaxPerWallet(0);
-
-        vm.expectRevert(Snowmans.InvalidAmount.selector);
-        snowmans.setMaxPerWallet(1);
-
-        snowmans.setMaxPerWallet(5);
-        assertEq(snowmans.s_maxPerWallet(), 5);
-
-        vm.expectRevert(Snowmans.InvalidAmount.selector);
-        snowmans.setMaxPerWallet(5);
-    }
-
-    ////////////////////////////////////////////////////////////
-    // Whitelist
-    ////////////////////////////////////////////////////////////
-
     function testWhitelistPhase1() public {
         address[] memory wl = new address[](1);
         wl[0] = ALICE;
 
-        vm.expectEmit(true, true, false, true, address(snowmans));
-        emit Snowmans.EligibilityUpdated(ALICE, Snowmans.Phases.PHASE1, true);
         snowmans.setWhiteListedAddressesPhase1(wl, true);
 
-        assertTrue(snowmans.isWhitelisted(ALICE, Snowmans.Phases.PHASE1));
-        assertFalse(snowmans.isWhitelisted(BOB, Snowmans.Phases.PHASE1));
+        assertTrue(snowmans.isWhitelisted(ALICE));
+        assertFalse(snowmans.isWhitelisted(BOB));
 
         snowmans.setWhiteListedAddressesPhase1(wl, false);
-        assertFalse(snowmans.isWhitelisted(ALICE, Snowmans.Phases.PHASE1));
+        assertFalse(snowmans.isWhitelisted(ALICE));
     }
 
     function testRegisterCommunity() public {
@@ -629,23 +576,29 @@ contract SnowmansTest is Test {
         snowmans.setWhiteListedAddressesPhase1(wl, true);
     }
 
-    function testIsWhitelistedForOtherPhasesReturnsFalse() public view {
-        assertFalse(snowmans.isWhitelisted(ALICE, Snowmans.Phases.CLOSED));
-        assertFalse(snowmans.isWhitelisted(ALICE, Snowmans.Phases.FINISHED));
-    }
-
-    ////////////////////////////////////////////////////////////
-    // Minting
-    ////////////////////////////////////////////////////////////
-
-    function testMintClosedReverts() public {
+    function testMintBeforeSeedCommitmentReverts() public {
+        _whitelist1(snowmans, ALICE);
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.NoMintAllowed.selector);
+        vm.expectRevert(Snowmans.SeedNotCommitted.selector);
         snowmans.mintSnowMan(1);
 
-        _toFinished(snowmans);
+        uint8 idx = _registerCommunity(snowmans, 5);
+        vm.prank(BOB);
+        vm.expectRevert(Snowmans.SeedNotCommitted.selector);
+        snowmans.mintCommunity(idx, 1);
+    }
+
+    function testMintAmountTwoAtOnceAllowed() public {
+        _openPhase1(snowmans);
+        _whitelist1(snowmans, ALICE);
+        _mint(snowmans, ALICE, 2);
+
+        assertEq(snowmans.balanceOf(ALICE), 2);
+        assertEq(snowmans.s_hasClaimedPhase1(ALICE), 2);
+        assertEq(snowmans.s_thankAdamReserved(), 0);
+
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.NoMintAllowed.selector);
+        vm.expectRevert(Snowmans.AlreadyClaimed.selector);
         snowmans.mintSnowMan(1);
     }
 
@@ -668,15 +621,6 @@ contract SnowmansTest is Test {
         assertEq(snowmans.s_totalMinted(), 0);
     }
 
-    function testMintPhase1RejectsAmountOverOne() public {
-        _openPhase1(snowmans);
-        _whitelist1(snowmans, ALICE);
-
-        vm.prank(ALICE);
-        vm.expectRevert(Snowmans.InvalidAmount.selector);
-        snowmans.mintSnowMan(2);
-    }
-
     function testMintPhase1Success() public {
         _openPhase1(snowmans);
         _whitelist1(snowmans, ALICE);
@@ -688,7 +632,6 @@ contract SnowmansTest is Test {
         assertEq(snowmans.ownerOf(1), ALICE);
         assertEq(snowmans.balanceOf(ALICE), 1);
         assertEq(snowmans.s_totalMinted(), 1);
-        assertEq(snowmans.s_mintedPerWallet(ALICE), 1);
         assertEq(snowmans.s_hasClaimedPhase1(ALICE), 1);
         assertEq(snowmans.s_thankAdamReserved(), 1);
         assertEq(snowmans.remainingSupply(), SUPPLY - 1);
@@ -723,7 +666,6 @@ contract SnowmansTest is Test {
         assertEq(snowmans.ownerOf(1), ALICE);
         assertEq(snowmans.ownerOf(2), ALICE);
         assertEq(snowmans.s_totalMinted(), 2);
-        assertEq(snowmans.s_mintedPerWallet(ALICE), 2);
     }
 
     function testMintCommunity() public {
@@ -735,8 +677,8 @@ contract SnowmansTest is Test {
         _mintCommunity(snowmans, BOB, idx, 1);
 
         assertEq(snowmans.ownerOf(1), BOB);
-        assertTrue(snowmans.s_hasClaimedPhase2(BOB));
-        assertEq(snowmans.s_mintedPerWallet(BOB), 1);
+        assertTrue(snowmans.s_hasClaimedPhase2(address(community), 1));
+        assertTrue(snowmans.s_hasClaimedWalletCollection(BOB));
         assertEq(snowmans.communityInfo(idx).minted, 1);
         assertEq(snowmans.communityRemaining(idx), 4);
     }
@@ -767,6 +709,38 @@ contract SnowmansTest is Test {
         snowmans.mintCommunity(idx, 3); // BOB also owns token 3
     }
 
+    function testUsedCommunityTokenCannotBeReusedByAnotherWallet() public {
+        _openPhase1(snowmans);
+        uint8 idx = _registerCommunity(snowmans, 5);
+        _mintCommunity(snowmans, BOB, idx, 1);
+
+        address carol = address(0xCA401);
+        vm.prank(BOB);
+        community.transferFrom(BOB, carol, 1);
+        assertEq(community.ownerOf(1), carol);
+
+        vm.prank(carol);
+        vm.expectRevert(
+            abi.encodeWithSelector(Snowmans.TokenIdAlreadyClaimed.selector, address(community), 1)
+        );
+        snowmans.mintCommunity(idx, 1);
+    }
+
+    function testOtherValidCommunityTokenStillWorks() public {
+        _openPhase1(snowmans);
+        uint8 idx = _registerCommunity(snowmans, 5);
+
+        _mintCommunity(snowmans, BOB, idx, 1);
+        _mintCommunity(snowmans, ALICE, idx, 2);
+
+        assertEq(snowmans.s_totalMinted(), 2);
+        assertEq(snowmans.communityInfo(idx).minted, 2);
+        assertTrue(snowmans.s_hasClaimedPhase2(address(community), 1));
+        assertTrue(snowmans.s_hasClaimedPhase2(address(community), 2));
+        assertTrue(snowmans.s_hasClaimedWalletCollection(BOB));
+        assertTrue(snowmans.s_hasClaimedWalletCollection(ALICE));
+    }
+
     function testMintCommunityCapEnforced() public {
         _toPhase2(snowmans);
         uint8 idx = _registerCommunity(snowmans, 1);
@@ -777,40 +751,25 @@ contract SnowmansTest is Test {
         snowmans.mintCommunity(idx, 2);
     }
 
-    function testMintCommunityPhaseGate() public {
-        _openPhase1(snowmans);
-        uint8 idx = _registerCommunity(snowmans, 5);
-        vm.prank(BOB);
-        vm.expectRevert(Snowmans.NoMintAllowed.selector);
-        snowmans.mintCommunity(idx, 1);
-
-        snowmans.changeMintPhase();
-        snowmans.changeMintPhase();
-        vm.prank(BOB);
-        vm.expectRevert(Snowmans.NoMintAllowed.selector);
-        snowmans.mintCommunity(idx, 1);
-    }
-
     function testDoubleEligibleCanMintThreeTotal() public {
         _openPhase1(snowmans);
         _whitelist1(snowmans, ALICE);
         _mint(snowmans, ALICE, 1);
         _mint(snowmans, ALICE, 1);
 
-        snowmans.changeMintPhase();
         uint8 idx = _registerCommunity(snowmans, 5);
         _mintCommunity(snowmans, ALICE, idx, 2);
 
         assertEq(snowmans.balanceOf(ALICE), 3);
         assertEq(snowmans.s_totalMinted(), 3);
-        assertTrue(snowmans.s_hasClaimedPhase2(ALICE));
+        assertTrue(snowmans.s_hasClaimedPhase2(address(community), 2));
+        assertTrue(snowmans.s_hasClaimedWalletCollection(ALICE));
     }
 
     function testCommunityMintCannotConsumeThankAdamReserve() public {
         _openPhase1(snowmans);
         _whitelist1(snowmans, ALICE); // reserves 2
         uint8 idx = _registerCommunity(snowmans, 18);
-        snowmans.changeMintPhase();
 
         _mintCommunity(snowmans, BOB, idx, 1);
         snowmans.mintOwner(address(0xABC), 17); // uses the remaining unreserved capacity
@@ -874,12 +833,6 @@ contract SnowmansTest is Test {
     // Treasury
     ////////////////////////////////////////////////////////////
 
-    function testTreasuryMintRequiresFinished() public {
-        _openPhase1(snowmans);
-        vm.expectRevert(Snowmans.NoMintAllowed.selector);
-        snowmans.mintRemainingToTreasury(1);
-    }
-
     function testTreasuryMintAmountZero() public {
         _toFinished(snowmans);
         vm.expectRevert(Snowmans.InvalidAmount.selector);
@@ -909,8 +862,6 @@ contract SnowmansTest is Test {
         _openPhase1(snowmans);
         snowmans.mintOwner(ALICE, 5);
 
-        snowmans.changeMintPhase();
-        snowmans.changeMintPhase();
         snowmans.mintRemainingToTreasury(SUPPLY - 5);
 
         assertEq(snowmans.s_totalMinted(), SUPPLY);
@@ -1634,7 +1585,6 @@ contract SnowmansForkTest is Test {
             )
         );
         s.commitSeed(commitment);
-        s.changeMintPhase();
 
         address[] memory wl = new address[](1);
         wl[0] = ALICE;
@@ -1664,7 +1614,6 @@ contract SnowmansForkTest is Test {
             )
         );
         s.commitSeed(commitment);
-        s.changeMintPhase();
 
         address[] memory wl = new address[](1);
         wl[0] = ALICE;
@@ -1697,7 +1646,6 @@ contract SnowmansForkTest is Test {
             )
         );
         s.commitSeed(commitment);
-        s.changeMintPhase();
 
         address[] memory wl = new address[](1);
         wl[0] = ALICE;

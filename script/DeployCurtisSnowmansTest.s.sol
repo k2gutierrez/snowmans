@@ -69,7 +69,6 @@ contract DeployCurtisSnowmansTest is Script {
                 abi.encode("SANTADAM_SEED_COMMITMENT_V1", block.chainid, address(snowmans), secret, nonce)
             );
             snowmans.commitSeed(commitment);
-            snowmans.changeMintPhase(); // CLOSED -> PHASE1
             opened = true;
         }
 
@@ -81,7 +80,7 @@ contract DeployCurtisSnowmansTest is Script {
         console2.log("Treasury:", treasury);
         console2.log("ThankAdam wallets whitelisted:", thankWallets.length);
         if (testCommunity != address(0)) console2.log("Test community NFT:", testCommunity);
-        console2.log("Seed committed + PHASE1 open (bool):", opened);
+        console2.log("Seed committed (minting is open):", opened);
         console2.log("");
         console2.log("Add to snowman/.env:");
         console2.log("NFT_ADDRESS=%s", address(snowmans));

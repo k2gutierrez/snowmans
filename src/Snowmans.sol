@@ -13,30 +13,19 @@ import {ArtworkShuffle} from "./libraries/ArtworkShuffle.sol";
 import {IERC721} from "lib/creator-token-standards/lib/openzeppelin-contracts/contracts/token/ERC721/IERC721.sol";
 
 contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
-    
+
     ////////// Custom Errors //////////
     error InvalidConfiguration();
-    error ClaimNotOpen();
-    error ClaimNotClosed();
     error AlreadyClaimed();
-    error InvalidProof();
-    error InvalidQuantity();
-    error MaxSupplyExceeded();
     error NotTokenOwner();
     error InvalidRegistry();
     error InvalidImplementation();
     error CollectionAlreadyRegistered();
     error InvalidAmount();
-    error InvalidName();
-    error MintAlreadyClosed();
     error NoAddressesToRegister();
     error InvalidAmountOfAddresses();
     error InvalidAddress();
-    error InsufficientAmount(uint256 value);
     error NotWhiteListed();
-    error MaxPerWalletBalance();
-    error InvalidNftId();
-    error InvalidMaxAllowed();
     error CollectionNotAllowed();
     error MaxSupplyReached();
     error NoMintAllowed();
@@ -55,18 +44,11 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     error ArtworkAlreadyAssigned();
     error TbaDisabled();
     error TbaConfigLocked();
-    error InvalidCounter();
     error NotEligibleForCollection();
     error CommunityCapReached();
+    error TokenIdAlreadyClaimed(address community, uint256 tokenId);
 
     ////////// Structs and Enums //////////
-
-    enum Phases {
-        CLOSED, // No minting allowed
-        PHASE1, // Only WhiteListed Wallets
-        PHASE2, // Invited Collections
-        FINISHED // Onyl owner mint
-    }
 
     struct Community {
         bool registered;
@@ -91,11 +73,11 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     uint256 private constant HISTORY_WINDOW = 8191;
     address private constant HISTORY_STORAGE = 0x0000F90827F1C53a10cb7A02335B175320002935;
 
+    uint8 public constant THANKADAM_MINTS = 2;
+
     ////////// Immutables //////////
 
     uint256 public immutable i_maxSupply;
-    // uint256 public immutable i_claimOpensAt;
-    // uint256 public immutable i_claimDeadline;
     address public immutable i_treasury;
     ISnowmanRenderer public immutable i_renderer;
 
@@ -116,12 +98,6 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     bool public s_seedGenerated;
     bytes private s_artworkOrder;
 
-    ///// Mint Phase with its own rules
-    Phases public s_mintPhase;
-
-    ///// Minting general rules
-    uint8 public s_maxPerWallet = 1;
-
     ///// Community Counter
     uint8 public s_communityCounter;
 
@@ -129,8 +105,6 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     uint256 public s_thankAdamReserved;
     uint256 public s_communityAllowedTotal;
     uint256 public s_communityMintedTotal;
-
-    uint8 public constant THANKADAM_MINTS = 2;
 
     ///// Total mint counter, this gives the tokenId
     uint256 public s_totalMinted;
@@ -142,12 +116,9 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     mapping(address user => bool whiteListed) private _isWhitelistedPhase1;
     mapping(address user => uint8 claimed) public s_hasClaimedPhase1;
 
-    ///// White List for Phase2 variables
-    // mapping(address user => bool whiteListed) private _isWhitelistedPhase2; removed, phase2 is for collections
-    mapping(address user => bool claimed) public s_hasClaimedPhase2; // used now for community mint, if owner of anu colleciton, can mint only 1
-
-    ///// Mapping to know if address has minted and the amount minted
-    mapping(address minter => uint256 amountMinted) public s_mintedPerWallet;
+    ///// NFT from collection claim and wallet claim variables
+    mapping(address collection => mapping(uint256 tokenId => bool claimed)) public s_hasClaimedPhase2;
+    mapping(address userClaim => bool claimed) public s_hasClaimedWalletCollection;
 
     ///// False by default: animated artwork is the default.
     mapping(uint256 => bool) private _staticMode;
@@ -162,9 +133,6 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     event ArtworkModeUpdated(uint256 indexed tokenId, bool animated);
     event Claimed(address indexed account, uint256 quantity);
     event TreasuryMinted(uint256 quantity);
-    event NftCollectionWhiteListAdded(address indexed collection, uint256 amountAllowed, uint8 maxPerWallet);
-    event PhaseChanged(Phases mintPhase, uint256 timestamp);
-    event EligibilityUpdated(address indexed participant, Phases indexed phase, bool status);
     event TokenAccountCreated(uint256 indexed tokenId, address indexed account);
     event AutoCreateAccountUpdated(bool status);
     event SeedCommitted(bytes32 indexed commitment);
@@ -231,26 +199,6 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     // Mint functions
     // --------------------------------------------------
 
-    function changeMintPhase() external onlyOwner {
-        if (s_mintPhase == Phases.CLOSED) {
-            if (s_seedCommitment == bytes32(0)) revert SeedNotCommitted();
-            s_mintPhase = Phases.PHASE1;
-        } else if (s_mintPhase == Phases.PHASE1) {
-            s_mintPhase = Phases.PHASE2;
-        } else if (s_mintPhase == Phases.PHASE2) {
-            s_mintPhase = Phases.FINISHED;
-        } else {
-            revert MintAlreadyClosed();
-        }
-
-        emit PhaseChanged(s_mintPhase, block.timestamp);
-    }
-
-    function setMaxPerWallet(uint8 amount) external onlyOwner {
-        if (amount == 0 || amount == s_maxPerWallet) revert InvalidAmount();
-        s_maxPerWallet = amount;
-    }
-
     function _mintSnowmen(address to, uint256 amount, bool createAccounts, bool safeMint_) private {
         if (to == address(0)) {
             revert InvalidAddress();
@@ -263,6 +211,11 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
         if (amount > i_maxSupply - s_totalMinted) {
             revert MaxSupplyReached();
         }
+
+        // Without phases there is no other gate between deployment and minting.
+        // Commit the seed before the first mint, or the reveal can never run
+        // (commitSeed requires s_totalMinted == 0).
+        if (s_seedCommitment == bytes32(0)) revert SeedNotCommitted();
 
         uint256 firstTokenId = s_totalMinted + 1;
 
@@ -295,39 +248,34 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
 
     function _mintPhase1(uint256 amount) private {
         if (!_isWhitelistedPhase1[msg.sender]) revert NotWhiteListed();
-        if (amount != 1) revert InvalidAmount();
+        if (amount > THANKADAM_MINTS) revert InvalidAmount();
         uint8 claimed = s_hasClaimedPhase1[msg.sender];
-        if (claimed >= THANKADAM_MINTS) revert AlreadyClaimed();
-        s_hasClaimedPhase1[msg.sender] = claimed + 1;
-        s_mintedPerWallet[msg.sender] += 1;
-        s_thankAdamReserved -= 1;
-        _mintSnowmen(msg.sender, 1, s_createAccount, true);
-        emit Claimed(msg.sender, 1);
+        if (claimed + amount > THANKADAM_MINTS) revert AlreadyClaimed();
+        s_hasClaimedPhase1[msg.sender] += uint8(amount);
+        s_thankAdamReserved -= amount;
+        _mintSnowmen(msg.sender, amount, s_createAccount, true);
+        emit Claimed(msg.sender, amount);
     }
 
     function _mintPhase2(uint8 communityIndex, uint256 tokenId) private {
-        if (s_hasClaimedPhase2[msg.sender]) revert AlreadyClaimed();
         Community storage com = s_communityInfo[communityIndex];
+        if (s_hasClaimedPhase2[com.community][tokenId]) revert TokenIdAlreadyClaimed(com.community, tokenId);
+        if (s_hasClaimedWalletCollection[msg.sender]) revert AlreadyClaimed();
         if (!com.registered) revert CollectionNotAllowed();
-        if (com.minted >= com.amountAllowed) revert CommunityCapReached();
+        if (com.minted + 1 > com.amountAllowed) revert CommunityCapReached();
         if (IERC721(com.community).ownerOf(tokenId) != msg.sender) revert NotEligibleForCollection();
         if (s_totalMinted + 1 + s_thankAdamReserved > i_maxSupply) revert MaxSupplyReached();
         com.minted += 1;
         s_communityMintedTotal += 1;
-        s_hasClaimedPhase2[msg.sender] = true;
-        s_mintedPerWallet[msg.sender] += 1;
+        s_hasClaimedPhase2[com.community][tokenId] = true;
+        s_hasClaimedWalletCollection[msg.sender] = true;
         _mintSnowmen(msg.sender, 1, s_createAccount, true);
         emit Claimed(msg.sender, 1);
         emit CommunityMinted(msg.sender, communityIndex, tokenId);
     }
 
     function mintRemainingToTreasury(uint256 amount) external nonReentrant onlyOwner {
-        if (s_mintPhase != Phases.FINISHED) {
-            revert NoMintAllowed();
-        }
-
         _mintSnowmen(i_treasury, amount, false, false);
-
         emit TreasuryMinted(amount);
     }
 
@@ -336,14 +284,12 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     }
 
     function mintSnowMan(uint256 amount) external nonReentrant {
-        if (s_mintPhase != Phases.PHASE1) revert NoMintAllowed();
         _mintPhase1(amount);
     }
 
     /// @notice Phase 2: one community mint per wallet. The wallet proves it owns
     /// a token of a collection registered by the owner; ownerOf is checked on-chain.
     function mintCommunity(uint8 communityIndex, uint256 tokenId) external nonReentrant {
-        if (s_mintPhase != Phases.PHASE2) revert NoMintAllowed();
         _mintPhase2(communityIndex, tokenId);
     }
 
@@ -375,7 +321,6 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
                 uint8 claimed = s_hasClaimedPhase1[participant];
                 if (claimed < THANKADAM_MINTS) s_thankAdamReserved -= THANKADAM_MINTS - claimed;
             }
-            emit EligibilityUpdated(participant, Phases.PHASE1, status_);
             unchecked {
                 ++i;
             }
@@ -413,12 +358,8 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
         _checkCapacity();
     }
 
-    function isWhitelisted(address participant, Phases phase) external view returns (bool) {
-        if (phase == Phases.PHASE1) {
+    function isWhitelisted(address participant) external view returns (bool) {
             return _isWhitelistedPhase1[participant];
-        }
-
-        return false;
     }
 
     // --------------------------------------------------
@@ -540,7 +481,7 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     // --------------------------------------------------
 
     function commitSeed(bytes32 commitment) external onlyOwner {
-        if (s_mintPhase != Phases.CLOSED || s_totalMinted != 0) revert NoMintAllowed();
+        if (s_totalMinted != 0) revert NoMintAllowed();
 
         if (s_seedCommitment != bytes32(0)) {
             revert SeedAlreadyCommitted();
