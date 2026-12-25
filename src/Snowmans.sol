@@ -233,6 +233,12 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
         for (uint256 i; i < amount;) {
             uint256 tokenId = firstTokenId + i;
 
+            // Once the shuffled order exists, each token draws a fresh random
+            // slot from the still-unassigned suffix and swaps into it. This is
+            // an online Fisher-Yates shuffle: all artworks stay unique and the
+            // already-assigned positions never change.
+            if (s_artworkOrder.length != 0) _shuffleArtworkForMint(tokenId);
+
             // Treasury mints intentionally skip the receiver callback: the
             // treasury is controlled by the owner and a safe-mint there can
             // brick the reveal if the treasury is a contract without an
@@ -252,6 +258,30 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
                 ++i;
             }
         }
+    }
+
+    /// @dev Picks a random still-unassigned artwork slot using the block's
+    /// prevrandao. It is pseudo-randomness (validators can influence it), not
+    /// a VRF, but it makes the next token's artwork unknown before its block.
+    function _shuffleArtworkForMint(uint256 tokenId) private {
+        uint256 remaining = i_maxSupply - tokenId + 1;
+        uint256 pick = uint256(
+            keccak256(abi.encodePacked(block.prevrandao, block.timestamp, msg.sender, tokenId, s_collectionSeed))
+        ) % remaining;
+        uint256 a = tokenId - 1;
+        uint256 b = a + pick;
+        if (a == b) return;
+
+        uint256 oa = a * 2;
+        uint256 ob = b * 2;
+        bytes1 a0 = s_artworkOrder[oa];
+        bytes1 a1 = s_artworkOrder[oa + 1];
+        bytes1 b0 = s_artworkOrder[ob];
+        bytes1 b1 = s_artworkOrder[ob + 1];
+        s_artworkOrder[oa] = b0;
+        s_artworkOrder[oa + 1] = b1;
+        s_artworkOrder[ob] = a0;
+        s_artworkOrder[ob + 1] = a1;
     }
 
     function _mintPhase1(uint256 amount) private {

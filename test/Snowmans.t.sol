@@ -6,6 +6,7 @@ import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {Snowmans} from "../src/Snowmans.sol";
+import {ArtworkShuffle} from "../src/libraries/ArtworkShuffle.sol";
 import {ISnowmanRenderer} from "../src/interfaces/ISnowmanRenderer.sol";
 
 ////////////////////////////////////////////////////////////
@@ -1124,6 +1125,62 @@ contract SnowmansTest is Test {
         assertGt(snowmans.artworkIdOf(1), 0);
         _mint(snowmans, ALICE, 1);
         assertGt(snowmans.artworkIdOf(2), 0);
+    }
+
+    function testMintDrawsArtworkWithPerMintRandomness() public {
+        _openPhase1(snowmans);
+        _whitelist1(snowmans, ALICE);
+        snowmans.scheduleReveal();
+        uint256 target = snowmans.s_targetBlock();
+        vm.roll(target + 1);
+        vm.setBlockhash(target, keccak256("per-mint-randomness"));
+        snowmans.generateSeed();
+        snowmans.assignArtwork();
+
+        bytes32 collectionSeed = snowmans.s_collectionSeed();
+        bytes memory initialOrder = ArtworkShuffle.generate(SUPPLY, collectionSeed);
+
+        vm.prevrandao(bytes32(uint256(777)));
+        vm.warp(1_700_000_000);
+        _mint(snowmans, ALICE, 1);
+
+        uint256 pick = uint256(
+            keccak256(abi.encodePacked(block.prevrandao, block.timestamp, ALICE, uint256(1), collectionSeed))
+        ) % SUPPLY;
+        uint256 expected = (uint256(uint8(initialOrder[pick * 2])) << 8)
+            | uint256(uint8(initialOrder[pick * 2 + 1]));
+        assertEq(snowmans.artworkIdOf(1), expected);
+
+        // Later random swaps only touch unassigned positions; token #1 stays.
+        uint256 firstArtwork = snowmans.artworkIdOf(1);
+        vm.prevrandao(bytes32(uint256(999)));
+        _mint(snowmans, ALICE, 1);
+        assertEq(snowmans.artworkIdOf(1), firstArtwork);
+        assertGt(snowmans.artworkIdOf(2), 0);
+    }
+
+    function testRandomizedMintsPreserveArtworkPermutation() public {
+        _openPhase1(snowmans);
+        snowmans.scheduleReveal();
+        uint256 target = snowmans.s_targetBlock();
+        vm.roll(target + 1);
+        vm.setBlockhash(target, keccak256("randomness-permutation"));
+        snowmans.generateSeed();
+        snowmans.assignArtwork();
+
+        snowmans.mintOwner(ALICE, SUPPLY);
+
+        bool[] memory seen = new bool[](SUPPLY + 1);
+        for (uint256 tokenId = 1; tokenId <= SUPPLY; ++tokenId) {
+            uint256 artworkId = snowmans.artworkIdOf(tokenId);
+            assertGe(artworkId, 1);
+            assertLe(artworkId, SUPPLY);
+            assertFalse(seen[artworkId]);
+            seen[artworkId] = true;
+        }
+        for (uint256 artworkId = 1; artworkId <= SUPPLY; ++artworkId) {
+            assertTrue(seen[artworkId]);
+        }
     }
 
     function testScheduleReveal() public {

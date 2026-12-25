@@ -180,6 +180,20 @@ make help
 The signing account is passed to Foundry with `--account`; override it with
 `ACCOUNT=...` or use `--password` / a hardware wallet by running `forge` directly.
 
+## Per-mint randomness
+
+Once `assignArtwork()` has populated `s_artworkOrder` (the direct-reveal flow calls
+it before opening), every mint performs one online Fisher-Yates step with
+`block.prevrandao`, `block.timestamp`, `msg.sender`, `tokenId` and the collection
+seed: it swaps the token's slot with a random slot in the still-unassigned
+suffix. All 400 artworks remain unique and artwork already assigned to earlier
+tokens never changes.
+
+This is native Solidity pseudo-randomness, not a VRF. A block proposer/validator
+can influence `prevrandao` and users can simulate, so it is appropriate for a
+free commemorative mint but not for high-value randomness. If the seed is never
+assigned before minting, no per-mint swap happens (the old late-reveal path).
+
 ## Allowlist-backed communities
 
 Some invited communities live on another chain, so their ERC-721 cannot be read
@@ -199,13 +213,13 @@ The cap, ThankAdam reserve and supply checks are the same as for NFT communities
 ## Tests
 
 ```shell
-make test        # 128 unit tests + 3 mainnet fork tests
+make test        # 130 unit tests + 3 mainnet fork tests
 make test-fork   # Ethereum mainnet fork tests
 ```
 
 The suite covers every custom revert, access control, open whitelist/community/allowlist mint, whitelist
 caps, treasury minting, seed commitment, both block-hash paths (EIP-2935 and the
-256-block `blockhash`), reveal recovery, direct rehearsal/reveal before mint, the shuffled artwork permutation,
+256-block `blockhash`), reveal recovery, direct reveal before mint, per-mint randomized Fisher-Yates swaps and the shuffled artwork permutation,
 ERC721C validation, optional ERC-6551 account creation and the ownership-cycle
 guard.
 
