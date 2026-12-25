@@ -36,7 +36,7 @@ COMMITMENT  = $(shell cast keccak $$(cast abi-encode "f(string,uint256,address,s
 FORGE_ARGS = --rpc-url $(RPC) --account $(ACCOUNT)
 
 .PHONY: help build test test-fork fmt clean snapshot \
-	deploy-art deploy seed-commitment commit-seed verify-seed \
+	deploy-art deploy-renderer deploy seed-commitment commit-seed verify-seed \
 	whitelist1 \
 	mint treasury-mint schedule-reveal generate-seed assign-artwork \
 	tba-enable create-account account status \
@@ -74,6 +74,9 @@ clean: ## Remove build artifacts
 # ---------------------------------------------------------------
 # Deployment
 # ---------------------------------------------------------------
+
+deploy-renderer: ## Deploy only a new SnowmanRenderer using existing SNOWMAN_ART
+	forge script script/DeploySnowmanRenderer.s.sol $(FORGE_ARGS) --broadcast -vv
 
 deploy-art: ## Deploy traits, blobs, art and renderer
 	forge script script/DeploySantAdamArt.s.sol $(FORGE_ARGS) --broadcast -vv

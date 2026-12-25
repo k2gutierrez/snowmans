@@ -26,7 +26,7 @@ contract SnowmanRendererTest is Test {
 
     function testUnrevealedIgnoresAnimationPreference() public view {
         string memory expected = string.concat(
-            '{"name":"XMAS 26 #001","description":"A gift for being thankful. A commemorative digital collectible celebrating Christmas 2026 and the power of gratitude. No roadmap. No promised utility. Just a little piece of Christmas.","image":"',
+            '{"name":"Snowies #001","description":"A gift for being thankful. A commemorative digital collectible celebrating Christmas 2026 and the power of gratitude. No roadmap. No promised utility. Just a little piece of Christmas.","image":"',
             renderer.unrevealedImageURI(),
             '","attributes":[]}'
         );
@@ -42,7 +42,7 @@ contract SnowmanRendererTest is Test {
         string memory attributes =
             '[{"trait_type":"Body","value":"Trippy"},{"trait_type":"Eyes","value":"Laser"},{"trait_type":"Nose","value":"Icicle"},{"trait_type":"Arms","value":"Bones"},{"trait_type":"Background Color","value":"Teal"},{"trait_type":"Environment","value":"Mountains"},{"trait_type":"Buttons","value":"Peppermint"}]';
         string memory head = string.concat(
-            '{"name":"XMAS 26 #001","description":"A gift for being thankful. A commemorative digital collectible celebrating Christmas 2026 and the power of gratitude. No roadmap. No promised utility. Just a little piece of Christmas.","image":"',
+            '{"name":"Snowies #001","description":"A gift for being thankful. A commemorative digital collectible celebrating Christmas 2026 and the power of gratitude. No roadmap. No promised utility. Just a little piece of Christmas.","image":"',
             art.imageURI(20),
             '"'
         );

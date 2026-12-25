@@ -1,6 +1,6 @@
-# XMAS 26 — Snowman collection
+# Snowies — Snowman collection
 
-Official collection name **XMAS 26**, token symbol **XMAS26**. Activation: **THANK ADAM (TA) · thankadam.com**.
+Official collection name **Snowies**, token symbol **Snowies**. Activation: **THANK ADAM (TA) · thankadam.com**.
 
 400 fully on-chain Christmas snowmen. The artwork, traits and metadata live in
 immutable contracts; the collection contract only handles minting, royalties,

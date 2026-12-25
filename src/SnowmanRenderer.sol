@@ -57,7 +57,7 @@ contract SnowmanRenderer is ISnowmanRenderer {
     function tokenJSON(uint256 tokenId, uint256 artworkId, bool animated) public view returns (string memory) {
         if (tokenId == 0 || tokenId > SUPPLY) revert InvalidTokenId();
         if (artworkId > SUPPLY) revert InvalidArtworkId();
-        string memory name = string.concat("XMAS 26 #", _paddedId(tokenId));
+        string memory name = string.concat("Snowies #", _paddedId(tokenId));
         string memory head = string.concat('{"name":"', name, '","description":"', DESCRIPTION, '","image":"');
         if (artworkId == 0) {
             return string.concat(head, unrevealedImageURI(), '","attributes":[]}');
