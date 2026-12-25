@@ -43,7 +43,8 @@ FORGE_ARGS = --rpc-url $(RPC) --account $(ACCOUNT)
 	set-ruleset ruleset-status create-list list-id add-to-list apply-list \
 	xmas26-test-deploy xmas26-test-configure xmas26-test-status \
 	curtis-test-deploy curtis-test-whitelist curtis-test-community curtis-test-status \
-	curtis-test-community-deploy curtis-test-transfer-owner curtis-test-community-nft curtis-prodart-deploy
+	curtis-test-community-deploy curtis-test-transfer-owner curtis-test-community-nft curtis-prodart-deploy \
+	snowies-transfer-owner
 
 help: ## Show this help
 	@grep -h -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -231,6 +232,11 @@ add-to-list: ## Add operators to a list (LIST_ID=... LIST_TYPE=0 blacklist/1 whi
 apply-list: ## Apply a list to the collection (LIST_ID=...)
 	@test -n "$(LIST_ID)" -a "$(LIST_ID)" != "0" || (echo "Set LIST_ID"; exit 1)
 	cast send $(VALIDATOR) "applyListToCollection(address,uint48)" $(NFT) $(LIST_ID) $(FORGE_ARGS)
+
+snowies-transfer-owner: ## Transfer Snowies ownership to NEW_OWNER (requires CONFIRM_OWNER_TRANSFER=YES)
+	@test "$(CONFIRM_OWNER_TRANSFER)" = "YES" || (echo "Set CONFIRM_OWNER_TRANSFER=YES only after confirming NEW_OWNER with Memo"; exit 1)
+	@test -n "$(NEW_OWNER)" || (echo "Set NEW_OWNER in .env"; exit 1)
+	forge script script/TransferSnowiesOwnership.s.sol $(FORGE_ARGS) --broadcast -vv
 
 # ---------------------------------------------------------------
 # Status
