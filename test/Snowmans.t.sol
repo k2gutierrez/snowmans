@@ -285,6 +285,21 @@ contract SnowmansTest is Test {
         s.mintCommunity(communityIndex, tokenId);
     }
 
+    function _registerAllowlistCommunity(Snowmans s, string memory name_, uint256 cap_) internal returns (uint8) {
+        return s.registerAllowlistCommunity(name_, cap_);
+    }
+
+    function _setCommunityAllowlist(Snowmans s, uint8 idx, address who, bool allowed) internal {
+        address[] memory wallets = new address[](1);
+        wallets[0] = who;
+        s.setCommunityAllowlist(idx, wallets, allowed);
+    }
+
+    function _mintCommunityAllowlist(Snowmans s, address who, uint8 idx) internal {
+        vm.prank(who);
+        s.mintCommunityAllowlist(idx);
+    }
+
     function _mint(Snowmans s, address who, uint256 amount) internal {
         vm.prank(who);
         s.mintSnowMan(amount);
@@ -507,6 +522,8 @@ contract SnowmansTest is Test {
         wl[0] = ALICE;
         _expectOnlyOwner(snowmans, abi.encodeCall(Snowmans.setWhiteListedAddressesPhase1, (wl, true)));
         _expectOnlyOwner(snowmans, abi.encodeCall(Snowmans.registerCommunity, (address(community), 5)));
+        _expectOnlyOwner(snowmans, abi.encodeCall(Snowmans.registerAllowlistCommunity, ("Mingles", 5)));
+        _expectOnlyOwner(snowmans, abi.encodeCall(Snowmans.setCommunityAllowlist, (0, wl, true)));
     }
 
     ////////////////////////////////////////////////////////////
@@ -554,6 +571,127 @@ contract SnowmansTest is Test {
         _registerCommunity(snowmans, SUPPLY); // 2 + 20 > 20
     }
 
+    function testRegisterAllowlistCommunity() public {
+        assertEq(snowmans.s_communityCounter(), 0);
+        uint8 idx = _registerAllowlistCommunity(snowmans, "Mingles", 5);
+
+        Snowmans.Community memory info = snowmans.communityInfo(idx);
+        assertEq(idx, 0);
+        assertEq(snowmans.s_communityCounter(), 1);
+        assertTrue(info.registered);
+        assertEq(info.community, address(0));
+        assertEq(info.amountAllowed, 5);
+        assertEq(info.minted, 0);
+        assertEq(snowmans.s_communityName(idx), "Mingles");
+        assertEq(snowmans.communityRemaining(idx), 5);
+        assertEq(snowmans.s_communityAllowedTotal(), 5);
+
+        vm.expectRevert(Snowmans.Snowmans__InvalidName.selector);
+        snowmans.registerAllowlistCommunity("", 5);
+        vm.expectRevert(Snowmans.Snowmans__InvalidAmount.selector);
+        snowmans.registerAllowlistCommunity("Gs on Ape", 0);
+
+        _whitelist1(snowmans, ALICE); // reserves 2 of SUPPLY (20); current allowlist cap is 5
+        vm.expectRevert(Snowmans.Snowmans__MaxSupplyReached.selector);
+        snowmans.registerAllowlistCommunity("Gs on Ape", 14); // 5 + 2 + 14 > 20
+    }
+
+    function testSetCommunityAllowlist() public {
+        uint8 idx = _registerAllowlistCommunity(snowmans, "Mingles", 5);
+        address[] memory wallets = new address[](2);
+        wallets[0] = ALICE;
+        wallets[1] = BOB;
+        snowmans.setCommunityAllowlist(idx, wallets, true);
+        assertTrue(snowmans.s_communityAllowlisted(idx, ALICE));
+        assertTrue(snowmans.s_communityAllowlisted(idx, BOB));
+        _setCommunityAllowlist(snowmans, idx, ALICE, false);
+        assertFalse(snowmans.s_communityAllowlisted(idx, ALICE));
+
+        address[] memory none = new address[](0);
+        vm.expectRevert(Snowmans.Snowmans__NoAddressesToRegister.selector);
+        snowmans.setCommunityAllowlist(idx, none, true);
+        address[] memory tooMany = new address[](101);
+        vm.expectRevert(Snowmans.Snowmans__InvalidAmountOfAddresses.selector);
+        snowmans.setCommunityAllowlist(idx, tooMany, true);
+        address[] memory zero = new address[](1);
+        vm.expectRevert(Snowmans.Snowmans__InvalidAddress.selector);
+        snowmans.setCommunityAllowlist(idx, zero, true);
+
+        uint8 nftIdx = _registerCommunity(snowmans, 5);
+        vm.expectRevert(Snowmans.Snowmans__CollectionNotAllowed.selector);
+        snowmans.setCommunityAllowlist(nftIdx, wallets, true);
+    }
+
+    function testMintAllowlistCommunity() public {
+        _openPhase1(snowmans);
+        uint8 idx = _registerAllowlistCommunity(snowmans, "Mingles", 5);
+        _setCommunityAllowlist(snowmans, idx, ALICE, true);
+
+        vm.expectEmit(true, false, false, true, address(snowmans));
+        emit Snowmans.Claimed(ALICE, 1);
+        _mintCommunityAllowlist(snowmans, ALICE, idx);
+
+        assertEq(snowmans.ownerOf(1), ALICE);
+        assertTrue(snowmans.s_hasClaimedWalletCollection(ALICE));
+        assertEq(snowmans.s_totalMinted(), 1);
+        assertEq(snowmans.communityInfo(idx).minted, 1);
+        assertEq(snowmans.s_communityMintedTotal(), 1);
+        assertEq(snowmans.s_communityAllowedTotal(), 5);
+
+        vm.prank(ALICE);
+        vm.expectRevert(Snowmans.Snowmans__AlreadyClaimed.selector);
+        snowmans.mintCommunityAllowlist(idx);
+
+        vm.prank(BOB);
+        vm.expectRevert(Snowmans.Snowmans__NotAllowlisted.selector);
+        snowmans.mintCommunityAllowlist(idx);
+    }
+
+    function testAllowlistCommunityCapEnforced() public {
+        _openPhase1(snowmans);
+        uint8 idx = _registerAllowlistCommunity(snowmans, "Gs on Ape", 1);
+        address[] memory wallets = new address[](2);
+        wallets[0] = ALICE;
+        wallets[1] = BOB;
+        snowmans.setCommunityAllowlist(idx, wallets, true);
+        _mintCommunityAllowlist(snowmans, ALICE, idx);
+
+        vm.prank(BOB);
+        vm.expectRevert(Snowmans.Snowmans__CommunityCapReached.selector);
+        snowmans.mintCommunityAllowlist(idx);
+    }
+
+    function testAllowlistAndNftCommunityShareGlobalClaim() public {
+        _openPhase1(snowmans);
+        uint8 allowIdx = _registerAllowlistCommunity(snowmans, "Mingles", 5);
+        uint8 nftIdx = _registerCommunity(snowmans, 5);
+        address[] memory wallets = new address[](2);
+        wallets[0] = ALICE;
+        wallets[1] = BOB;
+        snowmans.setCommunityAllowlist(allowIdx, wallets, true);
+
+        _mintCommunity(snowmans, BOB, nftIdx, 1);
+        vm.prank(BOB);
+        vm.expectRevert(Snowmans.Snowmans__AlreadyClaimed.selector);
+        snowmans.mintCommunityAllowlist(allowIdx);
+
+        _mintCommunityAllowlist(snowmans, ALICE, allowIdx);
+        vm.prank(ALICE);
+        vm.expectRevert(Snowmans.Snowmans__AlreadyClaimed.selector);
+        snowmans.mintCommunity(nftIdx, 2);
+    }
+
+    function testAllowlistAndNftCommunityTypesAreSeparate() public {
+        _openPhase1(snowmans);
+        uint8 allowIdx = _registerAllowlistCommunity(snowmans, "Mingles", 5);
+        uint8 nftIdx = _registerCommunity(snowmans, 5);
+
+        vm.expectRevert(Snowmans.Snowmans__CollectionNotAllowed.selector);
+        snowmans.mintCommunity(allowIdx, 1);
+        vm.expectRevert(Snowmans.Snowmans__CollectionNotAllowed.selector);
+        snowmans.mintCommunityAllowlist(nftIdx);
+    }
+
     function testWhitelistRejectsEmptyArray() public {
         address[] memory wl = new address[](0);
         vm.expectRevert(Snowmans.Snowmans__NoAddressesToRegister.selector);
@@ -583,6 +721,12 @@ contract SnowmansTest is Test {
         snowmans.mintSnowMan(1);
 
         uint8 idx = _registerCommunity(snowmans, 5);
+        uint8 allowIdx = _registerAllowlistCommunity(snowmans, "Mingles", 5);
+        _setCommunityAllowlist(snowmans, allowIdx, ALICE, true);
+        vm.prank(ALICE);
+        vm.expectRevert(Snowmans.Snowmans__SeedNotCommitted.selector);
+        snowmans.mintCommunityAllowlist(allowIdx);
+
         vm.prank(BOB);
         vm.expectRevert(Snowmans.Snowmans__SeedNotCommitted.selector);
         snowmans.mintCommunity(idx, 1);

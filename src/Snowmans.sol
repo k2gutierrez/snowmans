@@ -47,6 +47,8 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     error Snowmans__NotEligibleForCollection();
     error Snowmans__CommunityCapReached();
     error Snowmans__TokenIdAlreadyClaimed(address community, uint256 tokenId);
+    error Snowmans__InvalidName();
+    error Snowmans__NotAllowlisted();
 
     ////////// Structs and Enums //////////
 
@@ -126,6 +128,10 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     ///// Mapping for Comminty Info
     mapping(uint8 commCounter => Community) public s_communityInfo;
 
+    ///// Allowlist-backed communities (used for holders on other chains).
+    mapping(uint8 commCounter => string name) public s_communityName;
+    mapping(uint8 communityIndex => mapping(address wallet => bool allowed)) public s_communityAllowlisted;
+
     ////////// Events //////////
 
     event MetadataUpdate(uint256 tokenId);
@@ -141,6 +147,9 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     event ArtworkAssigned(bytes32 indexed collectionSeed, bytes32 artworkOrderHash);
     event CommunityRegistered(uint8 indexed communityIndex, address indexed community, uint256 amountAllowed);
     event CommunityMinted(address indexed wallet, uint8 indexed communityIndex, uint256 communityTokenId);
+    event CommunityAllowlistRegistered(uint8 indexed communityIndex, string name, uint256 amountAllowed);
+    event CommunityAllowlistUpdated(uint8 indexed communityIndex, address indexed wallet, bool allowed);
+    event CommunityAllowlistMinted(address indexed wallet, uint8 indexed communityIndex);
 
     ////////// Constructor //////////
 
@@ -259,9 +268,11 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
 
     function _mintPhase2(uint8 communityIndex, uint256 tokenId) private {
         Community storage com = s_communityInfo[communityIndex];
+        // community == address(0) is an owner-managed allowlist community, not
+        // an ERC-721 collection on this chain. It has its own mint entrypoint.
+        if (!com.registered || com.community == address(0)) revert Snowmans__CollectionNotAllowed();
         if (s_hasClaimedPhase2[com.community][tokenId]) revert Snowmans__TokenIdAlreadyClaimed(com.community, tokenId);
         if (s_hasClaimedWalletCollection[msg.sender]) revert Snowmans__AlreadyClaimed();
-        if (!com.registered) revert Snowmans__CollectionNotAllowed();
         if (com.minted + 1 > com.amountAllowed) revert Snowmans__CommunityCapReached();
         if (IERC721(com.community).ownerOf(tokenId) != msg.sender) revert Snowmans__NotEligibleForCollection();
         if (s_totalMinted + 1 + s_thankAdamReserved > i_maxSupply) revert Snowmans__MaxSupplyReached();
@@ -291,6 +302,24 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     /// a token of a collection registered by the owner; ownerOf is checked on-chain.
     function mintCommunity(uint8 communityIndex, uint256 tokenId) external nonReentrant {
         _mintPhase2(communityIndex, tokenId);
+    }
+
+    /// @notice One allowlist-backed community mint per wallet; it shares the
+    /// global community claim flag with ERC-721 community mints.
+    function mintCommunityAllowlist(uint8 communityIndex) external nonReentrant {
+        Community storage community = s_communityInfo[communityIndex];
+        if (!community.registered || community.community != address(0)) revert Snowmans__CollectionNotAllowed();
+        if (s_hasClaimedWalletCollection[msg.sender]) revert Snowmans__AlreadyClaimed();
+        if (!s_communityAllowlisted[communityIndex][msg.sender]) revert Snowmans__NotAllowlisted();
+        if (community.minted + 1 > community.amountAllowed) revert Snowmans__CommunityCapReached();
+        if (s_totalMinted + 1 + s_thankAdamReserved > i_maxSupply) revert Snowmans__MaxSupplyReached();
+
+        community.minted += 1;
+        s_communityMintedTotal += 1;
+        s_hasClaimedWalletCollection[msg.sender] = true;
+        _mintSnowmen(msg.sender, 1, s_createAccount, true);
+        emit Claimed(msg.sender, 1);
+        emit CommunityAllowlistMinted(msg.sender, communityIndex);
     }
 
     // --------------------------------------------------
@@ -346,6 +375,46 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
         s_communityAllowedTotal += amountAllowed;
         _checkCapacity();
         emit CommunityRegistered(communityIndex, community_, amountAllowed);
+    }
+
+    /// @notice Registers an allowlist-backed community (for holders on another
+    /// chain that cannot be verified with ownerOf on this chain). Its community
+    /// address is address(0); eligibility comes from setCommunityAllowlist.
+    function registerAllowlistCommunity(string calldata name_, uint256 amountAllowed)
+        external
+        onlyOwner
+        returns (uint8 communityIndex)
+    {
+        if (bytes(name_).length == 0) revert Snowmans__InvalidName();
+        if (amountAllowed == 0) revert Snowmans__InvalidAmount();
+        communityIndex = s_communityCounter;
+        s_communityCounter += 1;
+        s_communityInfo[communityIndex] = Community(true, address(0), amountAllowed, 0);
+        s_communityName[communityIndex] = name_;
+        s_communityAllowedTotal += amountAllowed;
+        _checkCapacity();
+        emit CommunityAllowlistRegistered(communityIndex, name_, amountAllowed);
+    }
+
+    /// @notice Add/remove wallets from an allowlist community. One or several
+    /// addresses can be changed in the same transaction (max 100 per call).
+    function setCommunityAllowlist(uint8 communityIndex, address[] calldata wallets, bool allowed) external onlyOwner {
+        Community storage community = s_communityInfo[communityIndex];
+        if (!community.registered || community.community != address(0)) revert Snowmans__CollectionNotAllowed();
+
+        uint256 length = wallets.length;
+        if (length == 0) revert Snowmans__NoAddressesToRegister();
+        if (length > 100) revert Snowmans__InvalidAmountOfAddresses();
+
+        for (uint256 i; i < length;) {
+            address wallet = wallets[i];
+            if (wallet == address(0)) revert Snowmans__InvalidAddress();
+            s_communityAllowlisted[communityIndex][wallet] = allowed;
+            emit CommunityAllowlistUpdated(communityIndex, wallet, allowed);
+            unchecked {
+                ++i;
+            }
+        }
     }
 
     /// @notice Updates a community allocation; it can never go below minted.

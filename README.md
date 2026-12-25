@@ -175,14 +175,30 @@ make help
 The signing account is passed to Foundry with `--account`; override it with
 `ACCOUNT=...` or use `--password` / a hardware wallet by running `forge` directly.
 
+## Allowlist-backed communities
+
+Some invited communities live on another chain, so their ERC-721 cannot be read
+with `ownerOf` on Ethereum. The owner can register an owner-managed allowlist
+instead:
+
+1. `registerAllowlistCommunity("Mingles", 25)` — creates a community with
+   `community == address(0)`, a display name and its own cap.
+2. `setCommunityAllowlist(communityIndex, wallets, true)` — add one or many
+   wallets (max 100 per call); use `false` to remove them.
+3. Those wallets call `mintCommunityAllowlist(communityIndex)`.
+
+It shares `s_hasClaimedWalletCollection[wallet]` with ERC-721 communities:
+one community Snowie per wallet in total, regardless of collection or allowlist.
+The cap, ThankAdam reserve and supply checks are the same as for NFT communities.
+
 ## Tests
 
 ```shell
-make test        # 120 unit tests + 3 mainnet fork tests
+make test        # 126 unit tests + 3 mainnet fork tests
 make test-fork   # Ethereum mainnet fork tests
 ```
 
-The suite covers every custom revert, access control, open whitelist/community mint, whitelist
+The suite covers every custom revert, access control, open whitelist/community/allowlist mint, whitelist
 caps, treasury minting, seed commitment, both block-hash paths (EIP-2935 and the
 256-block `blockhash`), reveal recovery, the shuffled artwork permutation,
 ERC721C validation, optional ERC-6551 account creation and the ownership-cycle
