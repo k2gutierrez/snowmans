@@ -347,7 +347,7 @@ contract SnowmansTest is Test {
     }
 
     function testConstructorRevertsOnZeroSupply() public {
-        vm.expectRevert(Snowmans.InvalidAmount.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidAmount.selector);
         new Snowmans(
             NAME,
             SYMBOL,
@@ -364,7 +364,7 @@ contract SnowmansTest is Test {
     }
 
     function testConstructorRevertsOnZeroRenderer() public {
-        vm.expectRevert(Snowmans.InvalidConfiguration.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidConfiguration.selector);
         new Snowmans(
             NAME,
             SYMBOL,
@@ -382,17 +382,17 @@ contract SnowmansTest is Test {
 
     function testConstructorRevertsOnRendererSupplyMismatch() public {
         MockRenderer wrong = new MockRenderer(SUPPLY + 1);
-        vm.expectRevert(Snowmans.InvalidConfiguration.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidConfiguration.selector);
         _deployWith(wrong, TREASURY, address(validator), address(0), address(0), false);
     }
 
     function testConstructorRevertsOnZeroTreasury() public {
-        vm.expectRevert(Snowmans.InvalidConfiguration.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidConfiguration.selector);
         _deployWith(renderer, address(0), address(validator), address(0), address(0), false);
     }
 
     function testConstructorRevertsOnZeroRoyaltyReceiver() public {
-        vm.expectRevert(Snowmans.InvalidConfiguration.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidConfiguration.selector);
         new Snowmans(
             NAME,
             SYMBOL,
@@ -460,12 +460,12 @@ contract SnowmansTest is Test {
     }
 
     function testConstructorTbaEnabledRequiresRegistry() public {
-        vm.expectRevert(Snowmans.InvalidRegistry.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidRegistry.selector);
         _deploy(address(0), address(mockImplementation), true);
     }
 
     function testConstructorTbaEnabledRequiresImplementation() public {
-        vm.expectRevert(Snowmans.InvalidImplementation.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidImplementation.selector);
         _deploy(address(mockRegistry), address(0), true);
     }
 
@@ -538,25 +538,25 @@ contract SnowmansTest is Test {
         assertEq(info.amountAllowed, 5);
         assertEq(info.minted, 0);
 
-        vm.expectRevert(Snowmans.CollectionAlreadyRegistered.selector);
+        vm.expectRevert(Snowmans.Snowmans__CollectionAlreadyRegistered.selector);
         snowmans.registerCommunity(address(community), 5);
 
-        vm.expectRevert(Snowmans.InvalidAddress.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidAddress.selector);
         snowmans.registerCommunity(address(0), 5);
 
-        vm.expectRevert(Snowmans.InvalidAmount.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidAmount.selector);
         snowmans.registerCommunity(address(0x1234), 0);
     }
 
     function testRegisterCommunityRespectsCapacity() public {
         _whitelist1(snowmans, ALICE); // reserves 2 of SUPPLY (20)
-        vm.expectRevert(Snowmans.MaxSupplyReached.selector);
+        vm.expectRevert(Snowmans.Snowmans__MaxSupplyReached.selector);
         _registerCommunity(snowmans, SUPPLY); // 2 + 20 > 20
     }
 
     function testWhitelistRejectsEmptyArray() public {
         address[] memory wl = new address[](0);
-        vm.expectRevert(Snowmans.NoAddressesToRegister.selector);
+        vm.expectRevert(Snowmans.Snowmans__NoAddressesToRegister.selector);
         snowmans.setWhiteListedAddressesPhase1(wl, true);
     }
 
@@ -564,7 +564,7 @@ contract SnowmansTest is Test {
         address[] memory wl = new address[](101);
         for (uint256 i; i < 101; ++i) wl[i] = address(uint160(i + 1));
 
-        vm.expectRevert(Snowmans.InvalidAmountOfAddresses.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidAmountOfAddresses.selector);
         snowmans.setWhiteListedAddressesPhase1(wl, true);
     }
 
@@ -572,19 +572,19 @@ contract SnowmansTest is Test {
         address[] memory wl = new address[](1);
         wl[0] = address(0);
 
-        vm.expectRevert(Snowmans.InvalidAddress.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidAddress.selector);
         snowmans.setWhiteListedAddressesPhase1(wl, true);
     }
 
     function testMintBeforeSeedCommitmentReverts() public {
         _whitelist1(snowmans, ALICE);
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.SeedNotCommitted.selector);
+        vm.expectRevert(Snowmans.Snowmans__SeedNotCommitted.selector);
         snowmans.mintSnowMan(1);
 
         uint8 idx = _registerCommunity(snowmans, 5);
         vm.prank(BOB);
-        vm.expectRevert(Snowmans.SeedNotCommitted.selector);
+        vm.expectRevert(Snowmans.Snowmans__SeedNotCommitted.selector);
         snowmans.mintCommunity(idx, 1);
     }
 
@@ -598,14 +598,14 @@ contract SnowmansTest is Test {
         assertEq(snowmans.s_thankAdamReserved(), 0);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.AlreadyClaimed.selector);
+        vm.expectRevert(Snowmans.Snowmans__AlreadyClaimed.selector);
         snowmans.mintSnowMan(1);
     }
 
     function testMintPhase1NotWhitelisted() public {
         _openPhase1(snowmans);
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.NotWhiteListed.selector);
+        vm.expectRevert(Snowmans.Snowmans__NotWhiteListed.selector);
         snowmans.mintSnowMan(1);
     }
 
@@ -614,7 +614,7 @@ contract SnowmansTest is Test {
         _whitelist1(snowmans, ALICE);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.InvalidAmount.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidAmount.selector);
         snowmans.mintSnowMan(0);
 
         assertEq(snowmans.s_hasClaimedPhase1(ALICE), 0);
@@ -648,12 +648,12 @@ contract SnowmansTest is Test {
         assertEq(snowmans.s_thankAdamReserved(), 0);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.AlreadyClaimed.selector);
+        vm.expectRevert(Snowmans.Snowmans__AlreadyClaimed.selector);
         snowmans.mintSnowMan(1);
     }
 
     function testOwnerMintAboveSupplyReverts() public {
-        vm.expectRevert(Snowmans.MaxSupplyReached.selector);
+        vm.expectRevert(Snowmans.Snowmans__MaxSupplyReached.selector);
         snowmans.mintOwner(ALICE, SUPPLY + 1);
     }
 
@@ -688,14 +688,14 @@ contract SnowmansTest is Test {
         uint8 idx = _registerCommunity(snowmans, 5);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.NotEligibleForCollection.selector);
+        vm.expectRevert(Snowmans.Snowmans__NotEligibleForCollection.selector);
         snowmans.mintCommunity(idx, 1); // token 1 belongs to BOB
     }
 
     function testMintCommunityUnregisteredCollectionReverts() public {
         _toPhase2(snowmans);
         vm.prank(BOB);
-        vm.expectRevert(Snowmans.CollectionNotAllowed.selector);
+        vm.expectRevert(Snowmans.Snowmans__CollectionNotAllowed.selector);
         snowmans.mintCommunity(0, 1);
     }
 
@@ -705,7 +705,7 @@ contract SnowmansTest is Test {
         _mintCommunity(snowmans, BOB, idx, 1);
 
         vm.prank(BOB);
-        vm.expectRevert(Snowmans.AlreadyClaimed.selector);
+        vm.expectRevert(Snowmans.Snowmans__AlreadyClaimed.selector);
         snowmans.mintCommunity(idx, 3); // BOB also owns token 3
     }
 
@@ -721,7 +721,7 @@ contract SnowmansTest is Test {
 
         vm.prank(carol);
         vm.expectRevert(
-            abi.encodeWithSelector(Snowmans.TokenIdAlreadyClaimed.selector, address(community), 1)
+            abi.encodeWithSelector(Snowmans.Snowmans__TokenIdAlreadyClaimed.selector, address(community), 1)
         );
         snowmans.mintCommunity(idx, 1);
     }
@@ -747,7 +747,7 @@ contract SnowmansTest is Test {
         _mintCommunity(snowmans, BOB, idx, 1);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.CommunityCapReached.selector);
+        vm.expectRevert(Snowmans.Snowmans__CommunityCapReached.selector);
         snowmans.mintCommunity(idx, 2);
     }
 
@@ -777,7 +777,7 @@ contract SnowmansTest is Test {
         assertEq(snowmans.s_thankAdamReserved(), 2);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.MaxSupplyReached.selector);
+        vm.expectRevert(Snowmans.Snowmans__MaxSupplyReached.selector);
         snowmans.mintCommunity(idx, 2);
     }
 
@@ -788,7 +788,7 @@ contract SnowmansTest is Test {
         uint256 mintAmount = bound(uint256(amount), 0, 2);
         if (mintAmount == 0) {
             vm.prank(ALICE);
-            vm.expectRevert(Snowmans.InvalidAmount.selector);
+            vm.expectRevert(Snowmans.Snowmans__InvalidAmount.selector);
             snowmans.mintSnowMan(0);
             return;
         }
@@ -835,13 +835,13 @@ contract SnowmansTest is Test {
 
     function testTreasuryMintAmountZero() public {
         _toFinished(snowmans);
-        vm.expectRevert(Snowmans.InvalidAmount.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidAmount.selector);
         snowmans.mintRemainingToTreasury(0);
     }
 
     function testTreasuryMintAboveRemaining() public {
         _toFinished(snowmans);
-        vm.expectRevert(Snowmans.MaxSupplyReached.selector);
+        vm.expectRevert(Snowmans.Snowmans__MaxSupplyReached.selector);
         snowmans.mintRemainingToTreasury(SUPPLY + 1);
     }
 
@@ -903,13 +903,13 @@ contract SnowmansTest is Test {
     }
 
     function testCommitSeedZeroReverts() public {
-        vm.expectRevert(Snowmans.InvalidCommitment.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidCommitment.selector);
         snowmans.commitSeed(bytes32(0));
     }
 
     function testCommitSeedTwiceReverts() public {
         snowmans.commitSeed(_commitment(address(snowmans)));
-        vm.expectRevert(Snowmans.SeedAlreadyCommitted.selector);
+        vm.expectRevert(Snowmans.Snowmans__SeedAlreadyCommitted.selector);
         snowmans.commitSeed(_commitment(address(snowmans)));
     }
 
@@ -918,7 +918,7 @@ contract SnowmansTest is Test {
         _whitelist1(snowmans, ALICE);
         _mint(snowmans, ALICE, 1);
 
-        vm.expectRevert(Snowmans.NoMintAllowed.selector);
+        vm.expectRevert(Snowmans.Snowmans__NoMintAllowed.selector);
         snowmans.commitSeed(_commitment(address(snowmans)));
     }
 
@@ -947,13 +947,13 @@ contract SnowmansTest is Test {
     ////////////////////////////////////////////////////////////
 
     function testScheduleRevealRequiresCommitment() public {
-        vm.expectRevert(Snowmans.SeedNotCommitted.selector);
+        vm.expectRevert(Snowmans.Snowmans__SeedNotCommitted.selector);
         snowmans.scheduleReveal();
     }
 
     function testScheduleRevealRequiresSoldOut() public {
         _openPhase1(snowmans);
-        vm.expectRevert(Snowmans.MintNotCompleted.selector);
+        vm.expectRevert(Snowmans.Snowmans__MintNotCompleted.selector);
         snowmans.scheduleReveal();
     }
 
@@ -972,7 +972,7 @@ contract SnowmansTest is Test {
         _sellOut(snowmans, ALICE);
         snowmans.scheduleReveal();
 
-        vm.expectRevert(Snowmans.RevealAlreadyScheduled.selector);
+        vm.expectRevert(Snowmans.Snowmans__RevealAlreadyScheduled.selector);
         snowmans.scheduleReveal();
     }
 
@@ -993,7 +993,7 @@ contract SnowmansTest is Test {
     function testScheduleRevealAfterSeedReverts() public {
         _reveal(snowmans, keccak256("hash"));
 
-        vm.expectRevert(Snowmans.SeedAlreadyGenerated.selector);
+        vm.expectRevert(Snowmans.Snowmans__SeedAlreadyGenerated.selector);
         snowmans.scheduleReveal();
     }
 
@@ -1003,7 +1003,7 @@ contract SnowmansTest is Test {
 
     function testGenerateSeedWithoutTargetReverts() public {
         _sellOut(snowmans, ALICE);
-        vm.expectRevert(Snowmans.RevealNotScheduled.selector);
+        vm.expectRevert(Snowmans.Snowmans__RevealNotScheduled.selector);
         snowmans.generateSeed();
     }
 
@@ -1011,7 +1011,7 @@ contract SnowmansTest is Test {
         _sellOut(snowmans, ALICE);
         snowmans.scheduleReveal();
 
-        vm.expectRevert(Snowmans.RevealTooEarly.selector);
+        vm.expectRevert(Snowmans.Snowmans__RevealTooEarly.selector);
         snowmans.generateSeed();
     }
 
@@ -1022,7 +1022,7 @@ contract SnowmansTest is Test {
 
         vm.roll(target + 257);
 
-        vm.expectRevert(Snowmans.RevealBlockExpired.selector);
+        vm.expectRevert(Snowmans.Snowmans__RevealBlockExpired.selector);
         snowmans.generateSeed();
     }
 
@@ -1051,7 +1051,7 @@ contract SnowmansTest is Test {
         vm.roll(target + 1);
         vm.setBlockhash(target, bytes32(0));
 
-        vm.expectRevert(Snowmans.BlockHashUnavailable.selector);
+        vm.expectRevert(Snowmans.Snowmans__BlockHashUnavailable.selector);
         snowmans.generateSeed();
     }
 
@@ -1087,7 +1087,7 @@ contract SnowmansTest is Test {
         uint256 target = snowmans.s_targetBlock();
         vm.roll(target + 300);
 
-        vm.expectRevert(Snowmans.BlockHashUnavailable.selector);
+        vm.expectRevert(Snowmans.Snowmans__BlockHashUnavailable.selector);
         snowmans.generateSeed();
     }
 
@@ -1100,14 +1100,14 @@ contract SnowmansTest is Test {
         uint256 target = snowmans.s_targetBlock();
         vm.roll(target + 300);
 
-        vm.expectRevert(Snowmans.BlockHashUnavailable.selector);
+        vm.expectRevert(Snowmans.Snowmans__BlockHashUnavailable.selector);
         snowmans.generateSeed();
     }
 
     function testGenerateSeedTwiceReverts() public {
         _reveal(snowmans, keccak256("hash"));
 
-        vm.expectRevert(Snowmans.SeedAlreadyGenerated.selector);
+        vm.expectRevert(Snowmans.Snowmans__SeedAlreadyGenerated.selector);
         snowmans.generateSeed();
     }
 
@@ -1117,7 +1117,7 @@ contract SnowmansTest is Test {
 
     function testAssignArtworkBeforeSeedReverts() public {
         _sellOut(snowmans, ALICE);
-        vm.expectRevert(Snowmans.SeedNotGenerated.selector);
+        vm.expectRevert(Snowmans.Snowmans__SeedNotGenerated.selector);
         snowmans.assignArtwork();
     }
 
@@ -1146,7 +1146,7 @@ contract SnowmansTest is Test {
     function testAssignArtworkTwiceReverts() public {
         _reveal(snowmans, keccak256("hash"));
 
-        vm.expectRevert(Snowmans.ArtworkAlreadyAssigned.selector);
+        vm.expectRevert(Snowmans.Snowmans__ArtworkAlreadyAssigned.selector);
         snowmans.assignArtwork();
     }
 
@@ -1236,7 +1236,7 @@ contract SnowmansTest is Test {
         _mint(snowmans, ALICE, 1);
 
         vm.prank(BOB);
-        vm.expectRevert(Snowmans.NotTokenOwner.selector);
+        vm.expectRevert(Snowmans.Snowmans__NotTokenOwner.selector);
         snowmans.setAnimated(1, false);
     }
 
@@ -1292,17 +1292,17 @@ contract SnowmansTest is Test {
     function testTbaDisabledAccountFunctionsRevert() public {
         assertFalse(snowmans.i_tbaEnabled());
 
-        vm.expectRevert(Snowmans.TbaDisabled.selector);
+        vm.expectRevert(Snowmans.Snowmans__TbaDisabled.selector);
         snowmans.accountOf(1);
 
-        vm.expectRevert(Snowmans.TbaDisabled.selector);
+        vm.expectRevert(Snowmans.Snowmans__TbaDisabled.selector);
         snowmans.isAccountDeployed(1);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.TbaDisabled.selector);
+        vm.expectRevert(Snowmans.Snowmans__TbaDisabled.selector);
         snowmans.startNftAccount(1);
 
-        vm.expectRevert(Snowmans.TbaDisabled.selector);
+        vm.expectRevert(Snowmans.Snowmans__TbaDisabled.selector);
         snowmans.setCreateAccountStatus(true);
     }
 
@@ -1342,7 +1342,7 @@ contract SnowmansTest is Test {
         address expected = s.accountOf(1);
 
         vm.prank(BOB);
-        vm.expectRevert(Snowmans.NotTokenOwner.selector);
+        vm.expectRevert(Snowmans.Snowmans__NotTokenOwner.selector);
         s.startNftAccount(1);
 
         vm.expectEmit(true, true, false, false, address(s));
@@ -1379,7 +1379,7 @@ contract SnowmansTest is Test {
         _whitelist1(s, ALICE);
         _mint(s, ALICE, 1);
 
-        vm.expectRevert(Snowmans.TbaConfigLocked.selector);
+        vm.expectRevert(Snowmans.Snowmans__TbaConfigLocked.selector);
         s.setCreateAccountStatus(true);
     }
 
@@ -1398,7 +1398,7 @@ contract SnowmansTest is Test {
         _mint(s, ALICE, 1);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.InvalidConfiguration.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidConfiguration.selector);
         s.startNftAccount(1);
     }
 
@@ -1409,7 +1409,7 @@ contract SnowmansTest is Test {
         _mint(s, ALICE, 1);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.InvalidConfiguration.selector);
+        vm.expectRevert(Snowmans.Snowmans__InvalidConfiguration.selector);
         s.startNftAccount(1);
     }
 
@@ -1425,7 +1425,7 @@ contract SnowmansTest is Test {
         MockTba account_ = new MockTba(block.chainid, address(snowmans), 1);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.OwnershipCycle.selector);
+        vm.expectRevert(Snowmans.Snowmans__OwnershipCycle.selector);
         snowmans.transferFrom(ALICE, address(account_), 1);
     }
 
@@ -1439,11 +1439,11 @@ contract SnowmansTest is Test {
         MockTba account2 = new MockTba(block.chainid, address(snowmans), 2);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.OwnershipCycle.selector);
+        vm.expectRevert(Snowmans.Snowmans__OwnershipCycle.selector);
         snowmans.transferFrom(ALICE, address(account2), 1);
 
         vm.prank(ALICE);
-        vm.expectRevert(Snowmans.OwnershipCycle.selector);
+        vm.expectRevert(Snowmans.Snowmans__OwnershipCycle.selector);
         snowmans.transferFrom(ALICE, address(account1), 2);
     }
 
@@ -1454,7 +1454,7 @@ contract SnowmansTest is Test {
         _whitelist1(snowmans, address(account_));
 
         vm.prank(address(account_));
-        vm.expectRevert(Snowmans.OwnershipCycle.selector);
+        vm.expectRevert(Snowmans.Snowmans__OwnershipCycle.selector);
         snowmans.mintSnowMan(1);
     }
 

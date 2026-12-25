@@ -15,38 +15,38 @@ import {IERC721} from "lib/creator-token-standards/lib/openzeppelin-contracts/co
 contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
 
     ////////// Custom Errors //////////
-    error InvalidConfiguration();
-    error AlreadyClaimed();
-    error NotTokenOwner();
-    error InvalidRegistry();
-    error InvalidImplementation();
-    error CollectionAlreadyRegistered();
-    error InvalidAmount();
-    error NoAddressesToRegister();
-    error InvalidAmountOfAddresses();
-    error InvalidAddress();
-    error NotWhiteListed();
-    error CollectionNotAllowed();
-    error MaxSupplyReached();
-    error NoMintAllowed();
-    error OwnershipCycle();
-    error SeedAlreadyCommitted();
-    error SeedNotCommitted();
-    error InvalidCommitment();
-    error MintNotCompleted();
-    error RevealAlreadyScheduled();
-    error RevealNotScheduled();
-    error RevealTooEarly();
-    error RevealBlockExpired();
-    error BlockHashUnavailable();
-    error SeedAlreadyGenerated();
-    error SeedNotGenerated();
-    error ArtworkAlreadyAssigned();
-    error TbaDisabled();
-    error TbaConfigLocked();
-    error NotEligibleForCollection();
-    error CommunityCapReached();
-    error TokenIdAlreadyClaimed(address community, uint256 tokenId);
+    error Snowmans__InvalidConfiguration();
+    error Snowmans__AlreadyClaimed();
+    error Snowmans__NotTokenOwner();
+    error Snowmans__InvalidRegistry();
+    error Snowmans__InvalidImplementation();
+    error Snowmans__CollectionAlreadyRegistered();
+    error Snowmans__InvalidAmount();
+    error Snowmans__NoAddressesToRegister();
+    error Snowmans__InvalidAmountOfAddresses();
+    error Snowmans__InvalidAddress();
+    error Snowmans__NotWhiteListed();
+    error Snowmans__CollectionNotAllowed();
+    error Snowmans__MaxSupplyReached();
+    error Snowmans__NoMintAllowed();
+    error Snowmans__OwnershipCycle();
+    error Snowmans__SeedAlreadyCommitted();
+    error Snowmans__SeedNotCommitted();
+    error Snowmans__InvalidCommitment();
+    error Snowmans__MintNotCompleted();
+    error Snowmans__RevealAlreadyScheduled();
+    error Snowmans__RevealNotScheduled();
+    error Snowmans__RevealTooEarly();
+    error Snowmans__RevealBlockExpired();
+    error Snowmans__BlockHashUnavailable();
+    error Snowmans__SeedAlreadyGenerated();
+    error Snowmans__SeedNotGenerated();
+    error Snowmans__ArtworkAlreadyAssigned();
+    error Snowmans__TbaDisabled();
+    error Snowmans__TbaConfigLocked();
+    error Snowmans__NotEligibleForCollection();
+    error Snowmans__CommunityCapReached();
+    error Snowmans__TokenIdAlreadyClaimed(address community, uint256 tokenId);
 
     ////////// Structs and Enums //////////
 
@@ -159,22 +159,22 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
         address accountImplementation_,
         bool tbaEnabled_
     ) ERC721OpenZeppelin(name_, symbol_) {
-        if (maxSupply_ == 0) revert InvalidAmount();
+        if (maxSupply_ == 0) revert Snowmans__InvalidAmount();
         if (
             renderer_.code.length == 0 || treasury_ == address(0) || royaltyReceiver_ == address(0) // ||
             // claimDeadline_ <= claimOpensAt_
         ) {
-            revert InvalidConfiguration();
+            revert Snowmans__InvalidConfiguration();
         }
 
-        if (ISnowmanRenderer(renderer_).SUPPLY() != maxSupply_) revert InvalidConfiguration();
+        if (ISnowmanRenderer(renderer_).SUPPLY() != maxSupply_) revert Snowmans__InvalidConfiguration();
 
         // The token-bound account stack is optional. It is only validated when
         // the feature is explicitly enabled, which also allows deploying this
         // collection on chains without the ERC-6551 registry.
         if (tbaEnabled_) {
-            if (registry_.code.length == 0) revert InvalidRegistry();
-            if (accountImplementation_.code.length == 0) revert InvalidImplementation();
+            if (registry_.code.length == 0) revert Snowmans__InvalidRegistry();
+            if (accountImplementation_.code.length == 0) revert Snowmans__InvalidImplementation();
         }
 
         i_maxSupply = maxSupply_;
@@ -201,21 +201,21 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
 
     function _mintSnowmen(address to, uint256 amount, bool createAccounts, bool safeMint_) private {
         if (to == address(0)) {
-            revert InvalidAddress();
+            revert Snowmans__InvalidAddress();
         }
 
         if (amount == 0) {
-            revert InvalidAmount();
+            revert Snowmans__InvalidAmount();
         }
 
         if (amount > i_maxSupply - s_totalMinted) {
-            revert MaxSupplyReached();
+            revert Snowmans__MaxSupplyReached();
         }
 
         // Without phases there is no other gate between deployment and minting.
         // Commit the seed before the first mint, or the reveal can never run
         // (commitSeed requires s_totalMinted == 0).
-        if (s_seedCommitment == bytes32(0)) revert SeedNotCommitted();
+        if (s_seedCommitment == bytes32(0)) revert Snowmans__SeedNotCommitted();
 
         uint256 firstTokenId = s_totalMinted + 1;
 
@@ -236,7 +236,7 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
             }
 
             if (createAccounts) {
-                if (!i_tbaEnabled) revert TbaDisabled();
+                if (!i_tbaEnabled) revert Snowmans__TbaDisabled();
                 _createTokenAccount(tokenId);
             }
 
@@ -247,10 +247,10 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     }
 
     function _mintPhase1(uint256 amount) private {
-        if (!_isWhitelistedPhase1[msg.sender]) revert NotWhiteListed();
-        if (amount > THANKADAM_MINTS) revert InvalidAmount();
+        if (!_isWhitelistedPhase1[msg.sender]) revert Snowmans__NotWhiteListed();
+        if (amount > THANKADAM_MINTS) revert Snowmans__InvalidAmount();
         uint8 claimed = s_hasClaimedPhase1[msg.sender];
-        if (claimed + amount > THANKADAM_MINTS) revert AlreadyClaimed();
+        if (claimed + amount > THANKADAM_MINTS) revert Snowmans__AlreadyClaimed();
         s_hasClaimedPhase1[msg.sender] += uint8(amount);
         s_thankAdamReserved -= amount;
         _mintSnowmen(msg.sender, amount, s_createAccount, true);
@@ -259,12 +259,12 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
 
     function _mintPhase2(uint8 communityIndex, uint256 tokenId) private {
         Community storage com = s_communityInfo[communityIndex];
-        if (s_hasClaimedPhase2[com.community][tokenId]) revert TokenIdAlreadyClaimed(com.community, tokenId);
-        if (s_hasClaimedWalletCollection[msg.sender]) revert AlreadyClaimed();
-        if (!com.registered) revert CollectionNotAllowed();
-        if (com.minted + 1 > com.amountAllowed) revert CommunityCapReached();
-        if (IERC721(com.community).ownerOf(tokenId) != msg.sender) revert NotEligibleForCollection();
-        if (s_totalMinted + 1 + s_thankAdamReserved > i_maxSupply) revert MaxSupplyReached();
+        if (s_hasClaimedPhase2[com.community][tokenId]) revert Snowmans__TokenIdAlreadyClaimed(com.community, tokenId);
+        if (s_hasClaimedWalletCollection[msg.sender]) revert Snowmans__AlreadyClaimed();
+        if (!com.registered) revert Snowmans__CollectionNotAllowed();
+        if (com.minted + 1 > com.amountAllowed) revert Snowmans__CommunityCapReached();
+        if (IERC721(com.community).ownerOf(tokenId) != msg.sender) revert Snowmans__NotEligibleForCollection();
+        if (s_totalMinted + 1 + s_thankAdamReserved > i_maxSupply) revert Snowmans__MaxSupplyReached();
         com.minted += 1;
         s_communityMintedTotal += 1;
         s_hasClaimedPhase2[com.community][tokenId] = true;
@@ -301,16 +301,16 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
         if (
             s_totalMinted + s_thankAdamReserved + s_communityAllowedTotal - s_communityMintedTotal
                 > i_maxSupply
-        ) revert MaxSupplyReached();
+        ) revert Snowmans__MaxSupplyReached();
     }
 
     function setWhiteListedAddressesPhase1(address[] calldata wlAddresses, bool status_) external onlyOwner {
         uint256 length = wlAddresses.length;
-        if (length == 0) revert NoAddressesToRegister();
-        if (length > 100) revert InvalidAmountOfAddresses();
+        if (length == 0) revert Snowmans__NoAddressesToRegister();
+        if (length > 100) revert Snowmans__InvalidAmountOfAddresses();
         for (uint256 i; i < length;) {
             address participant = wlAddresses[i];
-            if (participant == address(0)) revert InvalidAddress();
+            if (participant == address(0)) revert Snowmans__InvalidAddress();
             bool wasWhitelisted = _isWhitelistedPhase1[participant];
             if (status_ && !wasWhitelisted) {
                 _isWhitelistedPhase1[participant] = true;
@@ -335,10 +335,10 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
         onlyOwner
         returns (uint8 communityIndex)
     {
-        if (community_ == address(0)) revert InvalidAddress();
-        if (amountAllowed == 0) revert InvalidAmount();
+        if (community_ == address(0)) revert Snowmans__InvalidAddress();
+        if (amountAllowed == 0) revert Snowmans__InvalidAmount();
         for (uint8 i; i < s_communityCounter; i++) {
-            if (s_communityInfo[i].community == community_) revert CollectionAlreadyRegistered();
+            if (s_communityInfo[i].community == community_) revert Snowmans__CollectionAlreadyRegistered();
         }
         communityIndex = s_communityCounter;
         s_communityCounter += 1;
@@ -351,8 +351,8 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     /// @notice Updates a community allocation; it can never go below minted.
     function setCommunityAllowed(uint8 communityIndex, uint256 amountAllowed) external onlyOwner {
         Community storage community = s_communityInfo[communityIndex];
-        if (!community.registered) revert CollectionNotAllowed();
-        if (amountAllowed < community.minted) revert InvalidAmount();
+        if (!community.registered) revert Snowmans__CollectionNotAllowed();
+        if (amountAllowed < community.minted) revert Snowmans__InvalidAmount();
         s_communityAllowedTotal = s_communityAllowedTotal - community.amountAllowed + amountAllowed;
         community.amountAllowed = amountAllowed;
         _checkCapacity();
@@ -368,7 +368,7 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
 
     function setAnimated(uint256 tokenId, bool animated) external {
         if (ownerOf(tokenId) != msg.sender) {
-            revert NotTokenOwner();
+            revert Snowmans__NotTokenOwner();
         }
 
         if (_staticMode[tokenId] == !animated) {
@@ -403,10 +403,10 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     // --------------------------------------------------
 
     function setCreateAccountStatus(bool enabled) external onlyOwner {
-        if (!i_tbaEnabled) revert TbaDisabled();
+        if (!i_tbaEnabled) revert Snowmans__TbaDisabled();
         // Changing the setting once minting starts would leave the collection
         // with a mix of tokens with and without accounts.
-        if (s_totalMinted != 0) revert TbaConfigLocked();
+        if (s_totalMinted != 0) revert Snowmans__TbaConfigLocked();
 
         s_createAccount = enabled;
 
@@ -414,13 +414,13 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     }
 
     function startNftAccount(uint256 tokenId) external nonReentrant returns (address account) {
-        if (!i_tbaEnabled) revert TbaDisabled();
-        if (ownerOf(tokenId) != msg.sender) revert NotTokenOwner();
+        if (!i_tbaEnabled) revert Snowmans__TbaDisabled();
+        if (ownerOf(tokenId) != msg.sender) revert Snowmans__NotTokenOwner();
         return _createTokenAccount(tokenId);
     }
 
     function isAccountDeployed(uint256 tokenId) external view returns (bool) {
-        if (!i_tbaEnabled) revert TbaDisabled();
+        if (!i_tbaEnabled) revert Snowmans__TbaDisabled();
 
         return accountOf(tokenId).code.length > 0;
     }
@@ -437,14 +437,14 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
             i_registry.createAccount(i_accountImplementation, ACCOUNT_SALT, block.chainid, address(this), tokenId);
 
         if (deployed != account || account.code.length == 0) {
-            revert InvalidConfiguration();
+            revert Snowmans__InvalidConfiguration();
         }
 
         emit TokenAccountCreated(tokenId, account);
     }
 
     function accountOf(uint256 tokenId) public view returns (address) {
-        if (!i_tbaEnabled) revert TbaDisabled();
+        if (!i_tbaEnabled) revert Snowmans__TbaDisabled();
 
         return i_registry.account(i_accountImplementation, ACCOUNT_SALT, block.chainid, address(this), tokenId);
     }
@@ -470,7 +470,7 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     function _beforeTokenTransfer(address from, address to, uint256 firstTokenId, uint256 batchSize) internal override {
         // `to` is the same for the whole batch, so a single probe is enough.
         if (to != address(0) && _isOwnCollectionAccount(to)) {
-            revert OwnershipCycle();
+            revert Snowmans__OwnershipCycle();
         }
 
         super._beforeTokenTransfer(from, to, firstTokenId, batchSize);
@@ -481,14 +481,14 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     // --------------------------------------------------
 
     function commitSeed(bytes32 commitment) external onlyOwner {
-        if (s_totalMinted != 0) revert NoMintAllowed();
+        if (s_totalMinted != 0) revert Snowmans__NoMintAllowed();
 
         if (s_seedCommitment != bytes32(0)) {
-            revert SeedAlreadyCommitted();
+            revert Snowmans__SeedAlreadyCommitted();
         }
 
         if (commitment == bytes32(0)) {
-            revert InvalidCommitment();
+            revert Snowmans__InvalidCommitment();
         }
 
         s_seedCommitment = commitment;
@@ -516,22 +516,22 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
 
     function scheduleReveal() external nonReentrant {
         if (s_seedCommitment == bytes32(0)) {
-            revert SeedNotCommitted();
+            revert Snowmans__SeedNotCommitted();
         }
 
         if (s_totalMinted != i_maxSupply) {
-            revert MintNotCompleted();
+            revert Snowmans__MintNotCompleted();
         }
 
         if (s_seedGenerated) {
-            revert SeedAlreadyGenerated();
+            revert Snowmans__SeedAlreadyGenerated();
         }
 
         // If a previous target expired before the seed was generated, allow
         // scheduling again instead of permanently bricking the reveal.
         if (s_targetBlock != 0) {
             if (block.number <= s_targetBlock + historyWindow()) {
-                revert RevealAlreadyScheduled();
+                revert Snowmans__RevealAlreadyScheduled();
             }
         }
 
@@ -542,13 +542,13 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
 
     function _getTargetBlockHash(uint256 targetBlock) private view returns (bytes32 targetHash) {
         if (block.number <= targetBlock) {
-            revert RevealTooEarly();
+            revert Snowmans__RevealTooEarly();
         }
 
         uint256 blockAge = block.number - targetBlock;
 
         if (blockAge > historyWindow()) {
-            revert RevealBlockExpired();
+            revert Snowmans__RevealBlockExpired();
         }
 
         // Standard EVM blockhash.
@@ -559,24 +559,24 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
             (bool success, bytes memory data) = HISTORY_STORAGE.staticcall(abi.encode(targetBlock));
 
             if (!success || data.length != 32) {
-                revert BlockHashUnavailable();
+                revert Snowmans__BlockHashUnavailable();
             }
 
             targetHash = abi.decode(data, (bytes32));
         }
 
         if (targetHash == bytes32(0)) {
-            revert BlockHashUnavailable();
+            revert Snowmans__BlockHashUnavailable();
         }
     }
 
     function generateSeed() external nonReentrant {
         if (s_seedGenerated) {
-            revert SeedAlreadyGenerated();
+            revert Snowmans__SeedAlreadyGenerated();
         }
 
         if (s_targetBlock == 0) {
-            revert RevealNotScheduled();
+            revert Snowmans__RevealNotScheduled();
         }
 
         bytes32 targetBlockHash = _getTargetBlockHash(s_targetBlock);
@@ -600,11 +600,11 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
 
     function assignArtwork() external nonReentrant {
         if (!s_seedGenerated) {
-            revert SeedNotGenerated();
+            revert Snowmans__SeedNotGenerated();
         }
 
         if (s_artworkOrder.length != 0) {
-            revert ArtworkAlreadyAssigned();
+            revert Snowmans__ArtworkAlreadyAssigned();
         }
 
         bytes memory order = ArtworkShuffle.generate(i_maxSupply, s_collectionSeed);
