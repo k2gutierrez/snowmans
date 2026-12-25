@@ -1095,10 +1095,35 @@ contract SnowmansTest is Test {
         snowmans.scheduleReveal();
     }
 
-    function testScheduleRevealRequiresSoldOut() public {
+    function testScheduleRevealAllowedBeforeSoldOut() public {
         _openPhase1(snowmans);
-        vm.expectRevert(Snowmans.Snowmans__MintNotCompleted.selector);
+        uint256 expectedTarget = block.number + snowmans.REVEAL_DELAY();
         snowmans.scheduleReveal();
+        assertEq(snowmans.s_targetBlock(), expectedTarget);
+    }
+
+    function testScheduleRevealIsOwnerOnly() public {
+        vm.prank(ALICE);
+        vm.expectRevert("Ownable: caller is not the owner");
+        snowmans.scheduleReveal();
+    }
+
+    function testRevealBeforeMintMakesEveryNextTokenArtAvailable() public {
+        _openPhase1(snowmans);
+        _whitelist1(snowmans, ALICE);
+        snowmans.scheduleReveal();
+        uint256 target = snowmans.s_targetBlock();
+        vm.roll(target + 1);
+        vm.setBlockhash(target, keccak256("direct-reveal"));
+        snowmans.generateSeed();
+        snowmans.assignArtwork();
+        assertTrue(snowmans.isRevealed());
+        assertEq(snowmans.s_totalMinted(), 0);
+
+        _mint(snowmans, ALICE, 1);
+        assertGt(snowmans.artworkIdOf(1), 0);
+        _mint(snowmans, ALICE, 1);
+        assertGt(snowmans.artworkIdOf(2), 0);
     }
 
     function testScheduleReveal() public {

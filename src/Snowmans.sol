@@ -33,7 +33,6 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
     error Snowmans__SeedAlreadyCommitted();
     error Snowmans__SeedNotCommitted();
     error Snowmans__InvalidCommitment();
-    error Snowmans__MintNotCompleted();
     error Snowmans__RevealAlreadyScheduled();
     error Snowmans__RevealNotScheduled();
     error Snowmans__RevealTooEarly();
@@ -583,13 +582,13 @@ contract Snowmans is OwnableBasic, ERC721C, ERC2981, ReentrancyGuard {
         return HISTORY_STORAGE.code.length == 0 ? BLOCKHASH_WINDOW : HISTORY_WINDOW;
     }
 
-    function scheduleReveal() external nonReentrant {
+    /// @notice Arms the future seed for the shuffled artwork order. In
+    /// direct-reveal mode this may be called before all tokens are minted:
+    /// once assignArtwork() runs, every already-minted and every future token
+    /// has its final artwork assigned immediately.
+    function scheduleReveal() external onlyOwner nonReentrant {
         if (s_seedCommitment == bytes32(0)) {
             revert Snowmans__SeedNotCommitted();
-        }
-
-        if (s_totalMinted != i_maxSupply) {
-            revert Snowmans__MintNotCompleted();
         }
 
         if (s_seedGenerated) {

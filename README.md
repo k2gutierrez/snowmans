@@ -52,16 +52,18 @@ make deploy                     # prints the Snowmans address
 make set-ruleset RULESET_ID=1   # ERC721C policy: vanilla (see below)
 make ruleset-status
 
+make whitelist1 WL=0xAddr1,0xAddr2
 make seed-commitment            # prints the commitment for this chain + address
 make commit-seed                # required before the first mint (no phases)
-make whitelist1 WL=0xAddr1,0xAddr2
+
+# Direct-reveal mode: the artwork order may be assigned BEFORE any mint.
+make schedule-reveal            # owner-only; target block = current + 20
+# wait until at least one block after the target block
+make generate-seed
+make assign-artwork             # every token, now and later, has its final art
+
 make mint AMOUNT=1              # up to 2 per whitelisted wallet
 make treasury-mint AMOUNT=...   # optional; the remainder to the treasury
-
-make schedule-reveal            # target block = current + 20
-# wait at least 1 block after the target block
-make generate-seed
-make assign-artwork
 make status
 ```
 
@@ -78,8 +80,11 @@ make deploy RPC=https://ethereum-rpc.publicnode.com
 
 Ethereum mainnet has EIP-2935, so the reveal can be completed up to 8,191 blocks
 after the target block. Chains without EIP-2935 only have the standard
-256-block window. `scheduleReveal` can be called again once the window expires
-if the seed was never generated, so a missed window no longer bricks the collection.
+256-block window. `scheduleReveal` is owner-only and can now be called before
+sellout; after `assignArtwork()` every existing and future token has its final
+shuffled artwork, so each mint goes straight into the artwork/trait reveal.
+If the window expires before the seed is generated, `scheduleReveal` can be
+called again so a missed window does not brick the collection.
 
 ## Validator policy (do this before minting)
 
@@ -194,13 +199,13 @@ The cap, ThankAdam reserve and supply checks are the same as for NFT communities
 ## Tests
 
 ```shell
-make test        # 126 unit tests + 3 mainnet fork tests
+make test        # 128 unit tests + 3 mainnet fork tests
 make test-fork   # Ethereum mainnet fork tests
 ```
 
 The suite covers every custom revert, access control, open whitelist/community/allowlist mint, whitelist
 caps, treasury minting, seed commitment, both block-hash paths (EIP-2935 and the
-256-block `blockhash`), reveal recovery, the shuffled artwork permutation,
+256-block `blockhash`), reveal recovery, direct rehearsal/reveal before mint, the shuffled artwork permutation,
 ERC721C validation, optional ERC-6551 account creation and the ownership-cycle
 guard.
 
